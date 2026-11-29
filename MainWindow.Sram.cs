@@ -2,24 +2,33 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Documents;
 using System.Windows.Threading;
 
 namespace SuitoRide;
 
 public partial class MainWindow
 {
-    readonly DispatcherTimer sramBatteryTimer = new() { Interval = TimeSpan.FromMinutes(1) };
+    static readonly TimeSpan SramRetryInterval = TimeSpan.FromSeconds(4);
+    static readonly TimeSpan SramBatteryInterval = TimeSpan.FromMinutes(1);
+    readonly DispatcherTimer sramBatteryTimer = new() { Interval = SramBatteryInterval };
+    bool sramRestoreSuperseded;
+    bool sramManuallySelected;
+    bool CanDiscoverSram => !peripheralDiscovery.IsCancellationRequested &&
+        (!sramRestoreSuperseded || sramManuallySelected);
     BluetoothDeviceChoice? sramSelection;
     BluetoothDeviceWindow? sramDialog;
     CancellationTokenSource? sramRead;
     string? sramStatus;
+    string? lastSramDisplayText;
     string SramSelectionPath => Path.Combine(Path.GetDirectoryName(settingsFile)!, "last-sram.json");
 
 
     string SramBondDirectory => Path.GetDirectoryName(SramSelectionPath)!;
     CancellationTokenSource? sramGearRead;
     Task? sramGearTask;
-    int? sramRearGear;
+    bool discoveryRestartRequested;
+    int? sramFrontGear, sramRearGear;
     bool sramGearPaired;
     bool sramGearRejected;
     int? sramBatteryPercent;
@@ -43,6 +52,7 @@ public partial class MainWindow
             BluetoothDeviceConnection.Save(SramSelectionPath, selected);
             if (!Equals(sramSelection, selected)) sramBatteryPercent = null;
             sramSelection = selected;
+            sramManuallySelected = true;
             sramGearPaired = true;
             sramGearRejected = false;
             sramStatus = UiText.Get("Převod SRAM AXS spárován.");
@@ -65,15 +75,15 @@ public partial class MainWindow
         }
     }
 
-    void StartSramGear()
+    void StartSramGear(bool connectOnce = false)
     {
-        if (sramGearRead != null || sramSelection is not { } selected) return;
+        if (sramGearRead != null || sramSelection is not { } selected || (!connectOnce && !CanDiscoverSram)) return;
         var lifetime = new CancellationTokenSource();
         sramGearRead = lifetime;
-        sramGearTask = TrackSramGearAsync(selected, lifetime);
+        sramGearTask = TrackSramGearAsync(selected, lifetime, connectOnce);
     }
 
-    async Task TrackSramGearAsync(BluetoothDeviceChoice selected, CancellationTokenSource lifetime)
+    async Task TrackSramGearAsync(BluetoothDeviceChoice selected, CancellationTokenSource lifetime, bool connectOnce)
     {
         var token = lifetime.Token;
         byte[]? key = null;
@@ -88,25 +98,31 @@ public partial class MainWindow
             RenderSramDisplay();
 
 
-            while (!token.IsCancellationRequested)
+            while (!token.IsCancellationRequested && (connectOnce || CanDiscoverSram))
             {
+                var discovery = connectOnce ? CancellationToken.None : peripheralDiscovery.Token;
+                connectOnce = false;
                 try
                 {
                     await SramGear.ObserveAsync(selected, key, gear =>
                     {
                         if (!ReferenceEquals(sramGearRead, lifetime)) return;
-                        sramGearPaired |= gear.HasValue;
-                        if (gear.HasValue) sramGearRejected = false;
-                        sramRearGear = gear;
+                        if (gear.Front.HasValue || gear.Rear.HasValue)
+                        {
+                            sramGearPaired = true;
+                            sramGearRejected = false;
+                        }
+                        sramFrontGear = gear.Front;
+                        sramRearGear = gear.Rear;
                         RenderSramDisplay();
-                    }, token);
+                    }, discovery, token);
                     return;
                 }
                 catch (CryptographicException)
                 {
                     if (ReferenceEquals(sramGearRead, lifetime))
                     {
-                        sramRearGear = null;
+                        sramFrontGear = sramRearGear = null;
                         sramGearRejected = true;
                         RenderSramDisplay();
                     }
@@ -115,9 +131,9 @@ public partial class MainWindow
                 catch (Exception) when (!token.IsCancellationRequested)
                 {
                     if (!ReferenceEquals(sramGearRead, lifetime)) return;
-                    sramRearGear = null;
+                    sramFrontGear = sramRearGear = null;
                     RenderSramDisplay();
-                    await Task.Delay(TimeSpan.FromSeconds(4), token);
+                    if (CanDiscoverSram) await Task.Delay(SramRetryInterval, token);
                 }
             }
         }
@@ -134,7 +150,17 @@ public partial class MainWindow
         finally
         {
             if (key != null) CryptographicOperations.ZeroMemory(key);
-            if (ReferenceEquals(sramGearRead, lifetime)) sramGearRead = null;
+            if (ReferenceEquals(sramGearRead, lifetime))
+            {
+                sramGearRead = null;
+                RenderSramDisplay();
+                if (peripheralDiscovery.IsCancellationRequested == false && sramDialog == null &&
+                    discoveryRestartRequested && CanDiscoverSram && !sramGearRejected)
+                {
+                    discoveryRestartRequested = false;
+                    _ = Dispatcher.BeginInvoke(() => StartSramGear());
+                }
+            }
             lifetime.Dispose();
         }
     }
@@ -143,8 +169,9 @@ public partial class MainWindow
     {
         var lifetime = sramGearRead;
         sramGearRead = null;
+        discoveryRestartRequested = false;
         lifetime?.Cancel();
-        sramRearGear = null;
+        sramFrontGear = sramRearGear = null;
         RenderSramDisplay();
     }
 
@@ -154,15 +181,37 @@ public partial class MainWindow
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
         sramBatteryTimer.Tick += async (_, _) =>
         {
-            if (sramSelection is { } selected && sramRead == null)
-                await RefreshSramBatteryAsync(selected, remember: false);
+            if (sramRead != null || sramSelection is not { } selected) return;
+            if (sramBatteryPercent == null && !CanDiscoverSram)
+            {
+                sramBatteryTimer.Stop();
+                RenderSramDisplay();
+                return;
+            }
+            await RefreshSramBatteryAsync(selected, remember: false);
         };
-        if (sramSelection is { } saved)
+        ResumeSramMonitoring();
+    }
+
+    void ResumeSramMonitoring(bool connectOnce = false)
+    {
+        if (sramDialog != null || sramSelection is not { } selected ||
+            (sramRestoreSuperseded && !sramManuallySelected)) return;
+
+        if (sramBatteryPercent != null || CanDiscoverSram)
         {
+            sramBatteryTimer.Interval = sramBatteryPercent.HasValue ? SramBatteryInterval : SramRetryInterval;
             sramBatteryTimer.Start();
-            _ = RefreshSramBatteryAsync(saved, remember: false);
-            StartSramGear();
+            if (sramBatteryPercent == null && sramRead == null)
+                _ = RefreshSramBatteryAsync(selected, remember: false);
         }
+        StartSramGear(connectOnce);
+    }
+
+    void SupersedeSramRestore(BluetoothDeviceChoice? selected = null)
+    {
+        sramRestoreSuperseded = true;
+        sramManuallySelected = selected != null && Equals(selected, sramSelection);
     }
 
     void OpenSram(object sender, RoutedEventArgs e)
@@ -177,13 +226,24 @@ public partial class MainWindow
         sramBatteryTimer.Stop();
         if (sramRead != null) StopSramRead();
         dialog.UpdateConnection(sramSelection != null, sramStatus);
-        dialog.ConnectRequested += async selected => await RefreshSramBatteryAsync(selected, remember: true);
-        dialog.PairRequested += async selected => await PairSramAsync(selected, dialog);
+        dialog.ManualScanRequested += () => SupersedeSramRestore();
+        dialog.ConnectRequested += async selected =>
+        {
+            SupersedeSramRestore(selected);
+            await RefreshSramBatteryAsync(selected, remember: true);
+        };
+        dialog.PairRequested += async selected =>
+        {
+            SupersedeSramRestore(selected);
+            await PairSramAsync(selected, dialog);
+        };
         dialog.DisconnectRequested += () =>
         {
+            SupersedeSramRestore();
             StopSramRead();
             sramSelection = null;
             sramStatus = null;
+            sramGearPaired = sramGearRejected = false;
             UpdateSramDisplay(null);
         };
         try { dialog.ShowDialog(); }
@@ -191,27 +251,28 @@ public partial class MainWindow
         {
             sramDialog = null;
             if (sramRead != null) StopSramRead();
-            if (sramSelection is { } saved && IsLoaded)
-            {
-                sramBatteryTimer.Start();
-                _ = RefreshSramBatteryAsync(saved, remember: false);
-                StartSramGear();
-            }
+            if (IsLoaded) ResumeSramMonitoring(connectOnce: sramManuallySelected);
         }
     }
 
     async Task RefreshSramBatteryAsync(BluetoothDeviceChoice selected, bool remember)
     {
-        using var attempt = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        bool discover = !remember && sramBatteryPercent == null;
+        using var attempt = discover
+            ? CancellationTokenSource.CreateLinkedTokenSource(peripheralDiscovery.Token)
+            : new CancellationTokenSource();
+        attempt.CancelAfter(TimeSpan.FromSeconds(15));
         sramRead = attempt;
         try
         {
-            var (battery, device) = await SramBattery.ReadAsync(selected, discover: !remember, attempt.Token);
+            var (battery, device) = await SramBattery.ReadAsync(selected, discover, attempt.Token);
             if (!ReferenceEquals(sramRead, attempt)) return;
             sramSelection = device;
             sramStatus = UiText.Format($"Baterie SRAM AXS: {battery} %");
             if (remember)
             {
+                sramManuallySelected = true;
+                sramGearPaired = sramGearRejected = false;
                 try { BluetoothDeviceConnection.Save(SramSelectionPath, device); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
@@ -229,7 +290,12 @@ public partial class MainWindow
         }
         finally
         {
-            if (ReferenceEquals(sramRead, attempt)) sramRead = null;
+            if (ReferenceEquals(sramRead, attempt))
+            {
+                sramRead = null;
+                sramBatteryTimer.Interval = sramBatteryPercent.HasValue ? SramBatteryInterval : SramRetryInterval;
+                RenderSramDisplay();
+            }
         }
     }
 
@@ -243,13 +309,48 @@ public partial class MainWindow
     void RenderSramDisplay()
     {
         string text = sramBatteryPercent is int percent ? $"SRAM · {percent} %" : "SRAM · — %";
-        if (sramGearPaired)
-            text += " · " + (sramRearGear is int gear ? UiText.Format($"Převod {gear}") : UiText.Get("Převod —"));
-        SramBatteryStatus.Text = text;
+        string rearLabel = sramRearGear is int gear ? UiText.Format($"Zadní převod {gear}") : UiText.Get("Zadní převod —");
+        string? gearDetails = null;
+        int chainringIndex = -1;
+        if (sramFrontGear is int chainring)
+        {
+            string ratio = $"{chainring}/{sramRearGear?.ToString() ?? "—"}";
+            text += " · ";
+            string gearLabel = UiText.Format($"Převod {ratio}");
+            int ratioIndex = gearLabel.IndexOf(ratio, StringComparison.Ordinal);
+            if (ratioIndex >= 0) chainringIndex = text.Length + ratioIndex;
+            text += gearLabel;
+            gearDetails = UiText.Format($"Přední převodník {chainring}") + " · " + rearLabel;
+        }
+        else if (sramGearPaired)
+        {
+            text += " · " + rearLabel;
+        }
+        if (sramBatteryPercent == null && sramFrontGear == null && sramRearGear == null && sramDialog == null &&
+            sramSelection != null && CanDiscoverSram && !sramGearRejected)
+            text = UiText.Get("Hledám SRAM AXS…");
+        if (lastSramDisplayText != text)
+        {
+            lastSramDisplayText = text;
+            if (chainringIndex < 0)
+                SramBatteryStatus.Text = text;
+            else
+            {
+                var inlines = SramBatteryStatus.Inlines;
+                inlines.Clear();
+                inlines.Add(new Run(text[..chainringIndex]));
+                inlines.Add(new Run(text.Substring(chainringIndex, 1))
+                {
+                    FontSize = SramBatteryStatus.FontSize + 4,
+                    FontWeight = FontWeights.Bold
+                });
+                inlines.Add(new Run(text[(chainringIndex + 1)..]));
+            }
+        }
         SramBatteryStatus.Visibility = sramSelection == null ? Visibility.Collapsed : Visibility.Visible;
-        SramBatteryStatus.ToolTip = SramButton.ToolTip = sramGearRejected
+        SramBatteryStatus.ToolTip = SramButton.ToolTip = gearDetails ?? (sramGearRejected
             ? UiText.Get("Převod SRAM AXS vyžaduje nové spárování.")
-            : sramGearPaired && sramRearGear == null ? UiText.Get("Čekám na ověřenou změnu převodu SRAM AXS.") : sramStatus;
+            : sramGearPaired && sramFrontGear == null && sramRearGear == null ? UiText.Get("Čekám na ověřenou změnu převodu SRAM AXS.") : sramStatus);
     }
 
     void StopSramRead()

@@ -22,6 +22,7 @@ public partial class MainWindow
     long heartRateReceived;
     BluetoothDeviceWindow? heartRateDialog;
     Task? heartRateRestoreTask;
+    CancellationTokenSource? heartRateRestoreCancellation;
     bool heartRateRestoreSuperseded;
     string? heartRateConnectionActivity;
 
@@ -46,32 +47,65 @@ public partial class MainWindow
 
     void RefreshHeartRateDisplay() => HeartRate.Text=CurrentHeartRate is int bpm ? $"{bpm} bpm" : "— bpm";
 
-    async Task RestoreHeartRateAsync()
+    void StartHeartRateRestore()
     {
+        if (heartRateRestoreSuperseded || peripheralDiscovery.IsCancellationRequested ||
+            heartRateDevice != null || heartRateAttempt != null || heartRateRestoreTask is { IsCompleted: false })
+            return;
+
+        var cancellation = CancellationTokenSource.CreateLinkedTokenSource(peripheralDiscovery.Token);
+        heartRateRestoreCancellation = cancellation;
+        heartRateRestoreTask = RestoreHeartRateAsync(cancellation);
+    }
+
+    async Task RestoreHeartRateAsync(CancellationTokenSource cancellation)
+    {
+        using var lifetime = cancellation;
+        var token = lifetime.Token;
         try
         {
             lastHeartRateDevice=BluetoothDeviceConnection.Load(LastHeartRatePath);
-            if(lastHeartRateDevice!=null)
-                await ConnectHeartRateAsync(lastHeartRateDevice,true,CancellationToken.None);
+            if (lastHeartRateDevice is not { } saved) return;
+            while (!token.IsCancellationRequested && !heartRateRestoreSuperseded)
+            {
+                try
+                {
+                    await ConnectHeartRateAsync(saved, true, token);
+                    return;
+                }
+                catch (Exception ex) when (!token.IsCancellationRequested && !heartRateRestoreSuperseded)
+                {
+                    HeartRateButton.ToolTip = UiText.Get("Hrudní pás se nepodařilo připojit.") + " " + ex.Message;
+                    SetHeartRateActivity("Hledám pás…");
+                    await Task.Delay(TimeSpan.FromSeconds(4), token);
+                }
+            }
         }
-        catch(Exception ex)
+        catch (OperationCanceledException) when (token.IsCancellationRequested || heartRateRestoreSuperseded) { }
+        catch (Exception ex)
         {
-            if(!heartRateRestoreSuperseded)
-                HeartRateButton.ToolTip=UiText.Get("Hrudní pás se nepodařilo připojit.")+" "+ex.Message;
+            if (!heartRateRestoreSuperseded)
+                HeartRateButton.ToolTip = UiText.Get("Hrudní pás se nepodařilo připojit.") + " " + ex.Message;
         }
         finally
         {
+            heartRateRestoreCancellation = null;
+            SetHeartRateActivity(null);
             if(!heartRateRestoreSuperseded)
                 heartRateDialog?.UpdateConnection(heartRateDevice!=null,HeartRateButton.ToolTip as string);
+
+            // A new ride may open another search window while the old attempt unwinds.
+            if (token.IsCancellationRequested && !heartRateRestoreSuperseded && !peripheralDiscovery.IsCancellationRequested)
+                _ = Dispatcher.BeginInvoke(StartHeartRateRestore);
         }
     }
 
     void CancelAutomaticHeartRateConnection()
     {
-        if(heartRateRestoreTask is not { IsCompleted:false })return;
-        heartRateRestoreSuperseded=true;
+        heartRateRestoreSuperseded = true;
+        if (heartRateRestoreTask is not { IsCompleted: false }) return;
         SetHeartRateActivity(null);
-        heartRateAttempt?.Cancel();
+        heartRateRestoreCancellation?.Cancel();
         HeartRateButton.ToolTip=null;
     }
 
@@ -89,6 +123,7 @@ public partial class MainWindow
         dialog.ManualScanRequested+=CancelAutomaticHeartRateConnection;
         dialog.SearchStateChanged+=RefreshHeartRateActivity;
         dialog.DisconnectRequested+=()=>{
+            CancelAutomaticHeartRateConnection();
             if(heartRateAttempt!=null){heartRateAttempt.Cancel();return;}
             DisconnectHeartRate();
             ShowHeartRateDisconnected();
@@ -183,6 +218,7 @@ public partial class MainWindow
             if(!ReferenceEquals(sender,heartRateDevice)||sender.ConnectionStatus!=BluetoothConnectionStatus.Disconnected)return;
             DisconnectHeartRate();
             ShowHeartRateDisconnected();
+            StartHeartRateRestore();
         });
     }
 

@@ -36,7 +36,7 @@ public partial class MainWindow : Window
     bool riding,demo,ticking;
     readonly Stopwatch rideClock=new();
     double rideStartDistance;
-    public MainWindow(){InitializeComponent();InitializeProfileLegend();Language=System.Windows.Markup.XmlLanguage.GetLanguage(CultureInfo.CurrentCulture.IetfLanguageTag);Title=$"Suito Ride {typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "0.1.0"}";timer.Tick+=Tick;Closing+=HandleClosing;Loaded+=(_,_)=>{PlaceOnSecondaryMonitor();InitializeHeartRate();InitializeSram();RestoreRiderName();InitMap();RestoreCatalog();RestoreRouteSmoothing();RestoreLastRoute();RestorePanoramaSpacing();AutoStartPanorama();trainerRestoreTask=RestoreTrainerAsync();heartRateRestoreTask=RestoreHeartRateAsync();};Closed+=(_,_)=>{ResetStreetPhoto();sharedRide?.Shutdown();trainerConnection?.Cancel();heartRateAttempt?.Cancel();DisconnectHeartRate();StopSramRead();StopSramGear();DisconnectCore();};}
+    public MainWindow(){InitializeComponent();InitializeProfileLegend();Language=System.Windows.Markup.XmlLanguage.GetLanguage(CultureInfo.CurrentCulture.IetfLanguageTag);Title=$"Suito Ride {typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "0.1.0"}";timer.Tick+=Tick;Closing+=HandleClosing;Loaded+=(_,_)=>{PlaceOnSecondaryMonitor();InitializeHeartRate();InitializeSram();RestoreRiderName();InitMap();RestoreCatalog();RestoreRouteSmoothing();RestoreLastRoute();RestorePanoramaSpacing();AutoStartPanorama();trainerRestoreTask=RestoreTrainerAsync();StartHeartRateRestore();};Closed+=(_,_)=>{ResetStreetPhoto();sharedRide?.Shutdown();trainerConnection?.Cancel();StopPeripheralSearch();heartRateAttempt?.Cancel();DisconnectHeartRate();StopSramRead();StopSramGear();DisconnectCore();};}
     bool installingUpdate;
     async void CheckForUpdates(object sender,RoutedEventArgs e)
     {
@@ -460,7 +460,11 @@ public partial class MainWindow : Window
         SetRideMode(true);
         UpdateView();
         timer.Start();
-        if (!demo) PlayCountdownSound(true);
+        if (!demo)
+        {
+            PlayCountdownSound(true);
+            StartRidePeripheralSearch();
+        }
         Status.Text=demo?UiText.Get("Ukázková jízda: odpor se nemění."):UiText.Get("Jízda zahájena.");
     }
     async void Tick(object? s,EventArgs e){

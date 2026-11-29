@@ -33,9 +33,9 @@ Nejprve načti GPX. Tlačítkem **Referenční jízda…** vyber z historie jíz
 
 ## Hrudní pás a elektronické řazení
 
-Přes **Hrudní pás** připojíš snímač s Bluetooth LE Heart Rate Service. Aktuální tep je vidět v přehledu jízdy. Naměřené hodnoty se ukládají do historie skutečné jízdy a do exportu FIT i TCX. Při odesílání na Stravu aplikace používá FIT. Poslední úspěšně připojený pás si aplikace zapamatuje. Při příštím spuštění aplikace se pokusí pás vyhledat a připojit. Automatické vyhledávání pásu i trenažéru běží nejvýš pět minut. Ruční vyhledání nebo připojení zruší automatický pokus pro dané zařízení jen v aktuálním spuštění aplikace.
+Přes **Hrudní pás** připojíš snímač s Bluetooth LE Heart Rate Service. Aktuální tep je vidět v přehledu jízdy. Naměřené hodnoty se ukládají do historie skutečné jízdy a do exportu FIT i TCX. Při odesílání na Stravu aplikace používá FIT. Poslední úspěšně připojený pás si aplikace zapamatuje. Při příštím spuštění aplikace se pokusí pás vyhledat a připojit. Uložený hrudní pás a SRAM AXS se hledají po spuštění aplikace až do pěti minut od zahájení skutečné jízdy. Připojená zařízení pak dál posílají údaje. Trenažér se automaticky hledá nejvýš pět minut od spuštění aplikace. Ruční vyhledání nebo připojení zruší automatický pokus pro dané zařízení jen v aktuálním spuštění aplikace.
 
-V dialogu **SRAM AXS…** vyber přehazovačku a probuď ji krátkým stiskem AXS. Po připojení uvidíš baterii a na ověřeném modelu Force AXS také živý zadní převod. Číslo zůstává viditelné během jízdy. Výběr zařízení se obnoví při příštím spuštění. Pokud použiješ samostatné párování převodu, Windows uloží klíč chráněný pod tvým účtem.
+V dialogu **SRAM AXS…** vyber přehazovačku a probuď ji krátkým stiskem AXS. Po připojení uvidíš baterii a na ověřeném modelu Force AXS také číslo právě zařazeného zadního pastorku. Pokud zařízení hlásí polohu předního přesmykače, zobrazí se vedle něj i číslo předního převodníku. Výběr zařízení se obnoví při příštím spuštění. Pokud použiješ samostatné párování převodu, Windows uloží klíč chráněný pod tvým účtem.
 
 ## Složky tras a tréninků
 

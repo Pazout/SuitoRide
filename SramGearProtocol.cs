@@ -27,16 +27,16 @@ internal static class SramGearProtocol
         finally { CryptographicOperations.ZeroMemory(shared); }
     }
 
-    internal static int? ReadAuthenticatedRearGear(byte[] key, byte[] frame)
+    internal static (int? Front, int? Rear) ReadAuthenticatedGears(byte[] key, byte[] frame)
     {
         byte[] payload = Decrypt(key, frame);
-        try { return ReadRearGear(payload); }
+        try { return ReadGears(payload); }
         finally { CryptographicOperations.ZeroMemory(payload); }
     }
 
-    internal static int? ReadRearGear(ReadOnlySpan<byte> input)
+    internal static (int? Front, int? Rear) ReadGears(ReadOnlySpan<byte> input)
     {
-        int? gear = null;
+        int? front = null, rear = null;
         while (!input.IsEmpty)
         {
             ulong tag = TakeVarint(ref input);
@@ -44,7 +44,9 @@ internal static class SramGearProtocol
             if ((tag & 7) == 0)
             {
                 ulong value = TakeVarint(ref input);
-                if (tag >> 3 == 21) gear = value is >= 1 and <= 13 ? (int)value : null;
+                // drivetrain_status: fd_position (20) and rd_position (21).
+                if (tag >> 3 == 20) front = value is 1 or 2 ? (int)value : null;
+                if (tag >> 3 == 21) rear = value is >= 1 and <= 13 ? (int)value : null;
                 continue;
             }
             ulong length = (tag & 7) switch
@@ -57,7 +59,7 @@ internal static class SramGearProtocol
             if (length > (ulong)input.Length) throw new InvalidDataException();
             input = input[(int)length..];
         }
-        return gear;
+        return (front, rear);
     }
 
     static ulong TakeVarint(ref ReadOnlySpan<byte> input)

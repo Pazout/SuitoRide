@@ -74,9 +74,9 @@ internal static class SramGear
     }
 
     internal static async Task ObserveAsync(BluetoothDeviceChoice selected, byte[]? key,
-        Action<int?> report, CancellationToken token)
+        Action<(int? Front, int? Rear)> report, CancellationToken discovery, CancellationToken token)
     {
-        using var connect = CancellationTokenSource.CreateLinkedTokenSource(token);
+        using var connect = CancellationTokenSource.CreateLinkedTokenSource(discovery, token);
         connect.CancelAfter(TimeSpan.FromSeconds(15));
         var start = connect.Token;
         using var device = await BluetoothDeviceConnection.OpenAsync(selected, scanFirst: false, start);
@@ -87,9 +87,10 @@ internal static class SramGear
             if (liveGear != null && liveGear.CharacteristicProperties.HasFlag(GattCharacteristicProperties.Read) &&
                 liveGear.CharacteristicProperties.HasFlag(GattCharacteristicProperties.Notify))
             {
+                start.ThrowIfCancellationRequested();
                 // This Force AXS firmware announces a change on 0009. The value
                 // itself is the unencrypted drivetrain status returned by a read.
-                await ObserveCharacteristicAsync(liveGear, frame => SramGearProtocol.ReadRearGear(frame), report, token);
+                await ObserveCharacteristicAsync(liveGear, frame => SramGearProtocol.ReadGears(frame), report, token);
                 return;
             }
         }
@@ -97,23 +98,29 @@ internal static class SramGear
         if (key == null) return;
         using var service = await OpenServiceAsync(device, GearService, start);
         var gear = await GetCharacteristicAsync(service, GearLevel, start);
-        int? previous = null;
-        bool live = false;
-        await ObserveCharacteristicAsync(gear, frame => SramGearProtocol.ReadAuthenticatedRearGear(key, frame), value =>
+        start.ThrowIfCancellationRequested();
+        int? previousFront = null, previousRear = null;
+        bool frontLive = false, rearLive = false;
+        await ObserveCharacteristicAsync(gear, frame => SramGearProtocol.ReadAuthenticatedGears(key, frame), value =>
         {
-            // The older encrypted channel can expose a fixed state. Report it
-            // only if an actual change is observed.
-            if (value is int position)
-            {
-                live |= previous is int old && old != position;
-                previous = position;
-            }
-            report(live ? value : null);
+            // The older encrypted channel can expose fixed values. Verify each position independently.
+            report((VerifyLiveGear(value.Front, ref previousFront, ref frontLive),
+                VerifyLiveGear(value.Rear, ref previousRear, ref rearLive)));
         }, token);
     }
 
-    static async Task ObserveCharacteristicAsync(GattCharacteristic gear, Func<byte[], int?> decode,
-        Action<int?> report, CancellationToken token)
+    static int? VerifyLiveGear(int? value, ref int? previous, ref bool live)
+    {
+        if (value is int position)
+        {
+            live |= previous is int old && old != position;
+            previous = position;
+        }
+        return live ? value : null;
+    }
+
+    static async Task ObserveCharacteristicAsync(GattCharacteristic gear, Func<byte[], (int? Front, int? Rear)> decode,
+        Action<(int? Front, int? Rear)> report, CancellationToken token)
     {
         while (!token.IsCancellationRequested)
         {
