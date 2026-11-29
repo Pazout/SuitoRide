@@ -113,6 +113,13 @@
             MouseLeftButtonDown="BeginProfilePreview" MouseMove="MoveProfilePreview" MouseLeftButtonUp="FinishProfilePreview"
             LostMouseCapture="RefreshPreviewPanorama"
             ToolTip="{local:Ui 'Mimo jízdu klikni nebo táhni po profilu. Dvojklik otevře úpravu trasy. Náhled ukončíš klávesou Esc.'}"/>
+    <Border x:Name="RideSplitPanel" Grid.Row="4" Panel.ZIndex="1" Visibility="Collapsed"
+            HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8,0"
+            Background="#F01B303E" BorderBrush="#568D9C" BorderThickness="1" CornerRadius="6"
+            Padding="14,3" IsHitTestVisible="False">
+      <TextBlock x:Name="RideSplitText" Foreground="White" FontSize="14" FontWeight="SemiBold"
+                 AutomationProperties.LiveSetting="Polite"/>
+    </Border>
     <ProgressBar x:Name="Progress" Grid.Row="5" Height="6" Margin="0,4,0,6" Maximum="100"/>
     <Grid Grid.Row="6">
       <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>

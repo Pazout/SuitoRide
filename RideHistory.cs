@@ -40,6 +40,8 @@ internal sealed class RideSession
         this.startPosition = startPosition;
         routePath = path;
     }
+    public double? AveragePowerWatts => powerSeconds > 0 ? powerSum / powerSeconds : null;
+
     public void AddPower(double watts, double seconds)
     {
         if (watts >= 0 && double.IsFinite(watts) && seconds > 0) { powerSum += watts * seconds; powerSeconds += seconds; }
@@ -52,7 +54,7 @@ internal sealed class RideSession
     {
         clock.Stop();
         return new(Guid.NewGuid(), startedAt, routeName, result, clock.Elapsed.TotalSeconds,
-            Math.Max(0,distance-initialDistance), powerSeconds > 0 ? powerSum / powerSeconds : null, samples.ToArray(), routePath, startPosition, endPosition);
+            Math.Max(0,distance-initialDistance), AveragePowerWatts, samples.ToArray(), routePath, startPosition, endPosition);
     }
 }
 

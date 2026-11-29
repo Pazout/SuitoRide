@@ -36,7 +36,7 @@ public partial class MainWindow : Window
     bool riding,demo,ticking;
     readonly Stopwatch rideClock=new();
     double rideStartDistance;
-    public MainWindow(){InitializeComponent();SharedInstallButton.Visibility=MachineUpdates.IsSharedInstallation?Visibility.Collapsed:Visibility.Visible;InitializeProfileLegend();Language=System.Windows.Markup.XmlLanguage.GetLanguage(CultureInfo.CurrentCulture.IetfLanguageTag);Title=$"Suito Ride {typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "0.1.0"}";timer.Tick+=Tick;Closing+=HandleClosing;Loaded+=(_,_)=>{PlaceOnSecondaryMonitor();InitializeHeartRate();InitializeSram();RestoreRiderName();InitMap();RestoreCatalog();RestoreRouteSmoothing();RestoreLastRoute();RestorePanoramaSpacing();AutoStartPanorama();trainerRestoreTask=RestoreTrainerAsync();StartHeartRateRestore();};Closed+=(_,_)=>{ResetStreetPhoto();sharedRide?.Shutdown();trainerConnection?.Cancel();StopPeripheralSearch();heartRateAttempt?.Cancel();DisconnectHeartRate();StopSramRead();StopSramGear();DisconnectCore();};}
+    public MainWindow(){InitializeComponent();SharedInstallButton.Visibility=MachineUpdates.IsSharedInstallation?Visibility.Collapsed:Visibility.Visible;InitializeProfileLegend();Language=System.Windows.Markup.XmlLanguage.GetLanguage(CultureInfo.CurrentCulture.IetfLanguageTag);Title=$"Suito Ride {typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "0.1.0"}";timer.Tick+=Tick;Closing+=HandleClosing;Loaded+=(_,_)=>{PlaceOnSecondaryMonitor();InitializeHeartRate();InitializeSram();RestoreRiderName();RestoreCadenceDrivetrain();InitMap();RestoreCatalog();RestoreRouteSmoothing();RestoreLastRoute();RestorePanoramaSpacing();AutoStartPanorama();trainerRestoreTask=RestoreTrainerAsync();StartHeartRateRestore();};Closed+=(_,_)=>{ResetStreetPhoto();sharedRide?.Shutdown();trainerConnection?.Cancel();StopPeripheralSearch();heartRateAttempt?.Cancel();DisconnectHeartRate();StopSramRead();StopSramGear();DisconnectCore();};}
     bool installingUpdate;
     async void CheckForUpdates(object sender,RoutedEventArgs e)
     {
@@ -366,6 +366,7 @@ public partial class MainWindow : Window
                 status+=UiText.Get(" Volbu trenažéru se nepodařilo uložit.");
             }
             SetTrainerConnectionStatus(status);
+            _ = StartCadenceCounterAsync(device);
         }
         catch(Exception ex)
         {
@@ -414,7 +415,6 @@ public partial class MainWindow : Window
                 }
                 if (c.HasValue)
                 {
-                    Cadence.Text = UiText.Format($"{c:F0} ot/min");
                     currentCadence = c.Value;
                     cadenceReceived = now;
                 }
@@ -424,7 +424,9 @@ public partial class MainWindow : Window
                     currentPower = p.Value;
                     powerReceived = now;
                 }
-                if (v == 0 || c == 0) rideStartCountdown?.ObserveStop();
+                ShowCadence(now);
+                if (v == 0 || (c == 0 && !ReadCadence(now, StartTelemetryTimeout).Calculated))
+                    rideStartCountdown?.ObserveStop();
             });
         }catch(ArgumentException){}
     }
@@ -451,6 +453,7 @@ public partial class MainWindow : Window
         lastTick=DateTime.UtcNow;
         rideStartDistance=distance;
         rideClock.Restart();
+        nextRideSplit = RideSplitMeters;
         ResetProfileTelemetry();
         streetRidePhotos=demo ? null : LoadRidePhotoCapture();
         rideSnapshot=null;
@@ -481,13 +484,15 @@ public partial class MainWindow : Window
             distance=Math.Min(route[^1].D,distance+speed/3.6*dt);
             double? sampleSpeed = demo || (now-lastData).TotalSeconds<=5 ? speed : null;
             int? sampleHeartRate = CurrentHeartRate;
-            double? sampleCadence = (now - cadenceReceived).TotalSeconds <= 5 ? currentCadence : null;
+            double? sampleCadence = ReadCadence(now, TimeSpan.FromSeconds(5)).Rpm;
+            ShowCadence(now);
             double? samplePower = (now - powerReceived).TotalSeconds <= 5 ? currentPower : null;
             AddProfileTelemetry(distance, sampleSpeed, sampleHeartRate, sampleCadence, samplePower);
             session?.AddSample(distance, sampleSpeed, sampleCadence, samplePower, sampleHeartRate, CurrentRidePosition());
             double grade=SlopeAt(distance);UpdateView();
             UpdateRidePhotoCapture();
             UpdateRideSnapshot();
+            if (distance < route[^1].D) UpdateRideSplit();
             if(!demo&&(double.IsNaN(lastGrade)||Math.Abs(grade-lastGrade)>=0.5)){
                 short raw=(short)Math.Round(grade*100);await Command([0x11,0,0,(byte)(raw&255),(byte)((raw>>8)&255),40,51]);lastGrade=grade;
             }
@@ -538,6 +543,7 @@ public partial class MainWindow : Window
     }
     void ReleaseTrainer()
     {
+        StopCadenceCounter();
         if(data!=null)data.ValueChanged-=DataChanged;
         if(control!=null)control.ValueChanged-=ControlChanged;
         if(device!=null)device.ConnectionStatusChanged-=ConnectionChanged;
@@ -755,7 +761,7 @@ public partial class MainWindow : Window
     void OpenSettings(string? keyProvider=null)
     {
         new MapSettingsWindow(MapView.CoreWebView2?.Profile,panoramaSpacing,SavePanoramaSpacing,riderName,SaveRiderName,
-            keyProvider ?? (streetKey!=null ? streetProvider : null)) {Owner=this}.ShowDialog();
+            keyProvider ?? (streetKey!=null ? streetProvider : null), OpenCadenceDrivetrain) {Owner=this}.ShowDialog();
         try
         {
             if(activeGoogle3DKey!=null)
@@ -885,7 +891,8 @@ public partial class MainWindow : Window
     {
         if(!mapReady||(streetKey==null)||route.Count<2||navigationMode||activeGoogle3DKey!=null)return;
         double meters = DisplayDistance;
-        if(!force&&(!riding||(!double.IsNaN(lastStreetDistance)&&Math.Abs(meters-lastStreetDistance)<panoramaSpacing)))return;
+        int spacing = riding ? RidePanoramaSpacing(panoramaSpacing, speed) : panoramaSpacing;
+        if (!force && (!riding || Math.Abs(meters - lastStreetDistance) < spacing)) return;
         if (IsStreetPhotoProvider(streetProvider))
         {
             if (streetPhotoRequest != null)
@@ -901,6 +908,9 @@ public partial class MainWindow : Window
         SendMap(new{type="streetview",provider=streetProvider,key=streetKey,lat=p.Lat,lon=p.Lon,heading=HeadingAt(meters)});
         lastStreetDistance=meters;
     }
+
+    internal static int RidePanoramaSpacing(int spacing, double speedKmh) =>
+        Math.Max(MapSettingsWindow.MinimumPanoramaSpacing, spacing + (speedKmh < 15 ? -2 : speedKmh > 30 ? 2 : 0));
 
     void AutoStartPanorama()
     {
@@ -923,6 +933,7 @@ public partial class MainWindow : Window
         if(!active)
         {
             rideClock.Stop();
+            HideRideSplit();
             RefreshReferenceRide();
         }
         SetFullscreen(active);
@@ -998,25 +1009,45 @@ public partial class MainWindow : Window
     bool fullscreen;
     WindowStyle savedStyle;
     WindowState savedState;
+    ResizeMode savedResizeMode;
     bool savedTopmost;
-    double savedLeft,savedTop,savedWidth,savedHeight;
+    double savedLeft,savedTop,savedWidth,savedHeight,savedMinWidth,savedMinHeight;
     void SetFullscreen(bool active)
     {
         if(active==fullscreen)return;
         if(active)
         {
-            savedStyle=WindowStyle;savedState=WindowState;savedTopmost=Topmost;
-            var bounds=RestoreBounds;
-            savedLeft=bounds.Left;savedTop=bounds.Top;savedWidth=bounds.Width;savedHeight=bounds.Height;
-            var boundsOnMonitor=GetMonitorBounds(this);
-            if(!boundsOnMonitor.HasValue)return;
-            WindowState=WindowState.Normal;WindowStyle=WindowStyle.None;
-            Left=boundsOnMonitor.Value.Left;Top=boundsOnMonitor.Value.Top;Width=boundsOnMonitor.Value.Width;Height=boundsOnMonitor.Value.Height;
-            Topmost=true;fullscreen=true;
+            var handle = new WindowInteropHelper(this).Handle;
+            var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+            if (!GetMonitorInfo(MonitorFromWindow(handle, 2), ref info)) return;
+
+            savedStyle = WindowStyle;
+            savedState = WindowState;
+            savedResizeMode = ResizeMode;
+            savedTopmost = Topmost;
+            var bounds = RestoreBounds;
+            savedLeft = bounds.Left;
+            savedTop = bounds.Top;
+            savedWidth = bounds.Width;
+            savedHeight = bounds.Height;
+            savedMinWidth = MinWidth;
+            savedMinHeight = MinHeight;
+            WindowState = WindowState.Normal;
+            WindowStyle = WindowStyle.None;
+            ResizeMode = ResizeMode.NoResize;
+            MinWidth = MinHeight = 0;
+            Topmost = true;
+            fullscreen = true;
+
+            // Use the monitor's native pixels, including the taskbar area, across different DPI scales.
+            const uint positionFlags = 0x0004 | 0x0010 | 0x0020; // NOZORDER | NOACTIVATE | FRAMECHANGED
+            var area = info.Monitor;
+            SetWindowPos(handle, IntPtr.Zero, area.Left, area.Top, area.Right - area.Left, area.Bottom - area.Top, positionFlags);
         }
         else
         {
-            Topmost=savedTopmost;WindowStyle=savedStyle;
+            Topmost=savedTopmost;WindowStyle=savedStyle;ResizeMode=savedResizeMode;
+            MinWidth=savedMinWidth;MinHeight=savedMinHeight;
             Left=savedLeft;Top=savedTop;Width=savedWidth;Height=savedHeight;
             WindowState=savedState;fullscreen=false;
         }
@@ -1041,11 +1072,14 @@ public partial class MainWindow : Window
         pendingStreetPhotos=photos;
         pendingRideSnapshot=snapshot;
         pendingRide=record;
-        try { return " " + SaveRideToHistory(record); }
+        string status;
+        try { status = " " + SaveRideToHistory(record); }
         catch(Exception) {
             RetrySaveButton.Visibility=Visibility.Visible;
-            return UiText.Get(" Jízdu se nepodařilo uložit. Použij tlačítko Uložit čekající jízdu.");
+            status = UiText.Get(" Jízdu se nepodařilo uložit. Použij tlačítko Uložit čekající jízdu.");
         }
+        if (result is "Dokončeno" or "Ukončeno") ShowRideSummary(record);
+        return status;
     }
     void RetrySaveRide(object s,RoutedEventArgs e)
     {

@@ -8,12 +8,13 @@ namespace SuitoRide;
 
 internal sealed class MapSettingsWindow : SuitoDialog
 {
-    internal static IReadOnlyList<int> SpacingOptions { get; } = [10, 20, 40, 60, 100];
+    internal const int MinimumPanoramaSpacing = 10;
+    internal static IReadOnlyList<int> SpacingOptions { get; } = [MinimumPanoramaSpacing, 20, 40, 60, 100];
     readonly CoreWebView2Profile? profile;
     readonly string? cachePath;
     readonly TextBlock cacheStatus = new() { TextWrapping=TextWrapping.Wrap };
 
-    public MapSettingsWindow(CoreWebView2Profile? profile, int spacing, Action<int> saveSpacing, string riderName, Action<string> saveRiderName, string? keyProvider = null)
+    public MapSettingsWindow(CoreWebView2Profile? profile, int spacing, Action<int> saveSpacing, string riderName, Action<string> saveRiderName, string? keyProvider = null, Action<Window>? openCadence = null)
     {
         this.profile=profile;
         cachePath=profile==null ? null : Path.Combine(profile.ProfilePath,"Cache");
@@ -26,6 +27,13 @@ internal sealed class MapSettingsWindow : SuitoDialog
         var panel=new StackPanel { Margin=new Thickness(16) };
         panel.Children.Add(CreateLanguageSettings());
         panel.Children.Add(CreateRiderNameSettings(riderName,saveRiderName));
+        if (openCadence != null)
+        {
+            var cadence = new ActionButton(ButtonIcons.Settings, "Výpočet kadence", prompt: true)
+                { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 0) };
+            cadence.Click += (_, _) => openCadence(this);
+            panel.Children.Add(cadence);
+        }
         panel.Children.Add(new Separator { Margin=new Thickness(0,8,0,8) });
         panel.Children.Add(new MapApiKeySettings(keyProvider));
         panel.Children.Add(CreateRidePhotoSettings());

@@ -13,7 +13,9 @@ Suito Ride je aplikace pro Windows pro jízdu po GPX trase na chytrém cyklotren
 
 ## Mapy a trasy
 
-Základní mapa a navigační pohled MapLibre fungují bez klíče. Navigace se otáčí ve směru jízdy a sleduje polohu jezdce. Volitelně lze zadat vlastní klíč pro statická panoramata Mapy.com, Google Street View (Maps Embed API) nebo Google 3D (Maps JavaScript API). Při zapnutí Google 3D se vlevo zobrazí přehled celé trasy a ve 3D pohledu je vidět ikona silničního cyklisty. Klíče všech tří služeb najdeš v Nastavení. Poskytovatele panoramatu lze změnit u mapy i během jízdy. V Nastavení lze také upravit rozestup panoramat od 10 m (výchozí je 20 m), zobrazit velikost diskové mezipaměti a vyčistit ji.
+Základní mapa a navigační pohled MapLibre fungují bez klíče. Navigace se otáčí ve směru jízdy a sleduje polohu jezdce. Volitelně lze zadat vlastní klíč pro statická panoramata Mapy.com, Google Street View (Maps Embed API) nebo Google 3D (Maps JavaScript API). Při zapnutí Google 3D se vlevo zobrazí přehled celé trasy a ve 3D pohledu je vidět ikona silničního cyklisty. Klíče všech tří služeb najdeš v Nastavení. Poskytovatele panoramatu lze změnit u mapy i během jízdy. V Nastavení lze také upravit rozestup panoramat od 10 m (výchozí je 20 m), zobrazit velikost diskové mezipaměti a vyčistit ji. Za jízdy se při rychlosti pod 15 km/h požadují snímky o 2 m častěji a nad 30 km/h o 2 m méně často. Minimální rozestup požadavků je 10 m. Skutečné rozmístění snímků určuje poskytovatel.
+
+Při skutečné jízdě se každých 5 km na osm sekund objeví malý souhrn s celkovým časem a průměrem rychlosti a výkonu. Po dojetí nebo ručním ukončení zobrazí aplikace průhledný celoobrazovkový souhrn. Zavřeš ho tlačítkem nebo klávesou Esc.
 
 Na výškovém profilu lze vybrat nový začátek a cíl, obrátit směr a uložit vybraný úsek jako nový GPX. Aplikace ukazuje celkové stoupání i klesání a náhled na příštích 50 metrů. Kliknutím na náhled můžeš postupně přepnout dosah na 100, 150, 250 a 500 m. Velký graf při jízdě ukazuje rychlost, tep, kadenci a výkon. Ujetá vzdálenost vychází z rychlosti hlášené trenažérem. Přesnost sklonu závisí na výškových údajích GPX.
 
@@ -34,6 +36,8 @@ Nejprve načti GPX. Tlačítkem **Referenční jízda…** vyber z historie jíz
 ## Hrudní pás a elektronické řazení
 
 Přes **Hrudní pás** připojíš snímač s Bluetooth LE Heart Rate Service. Aktuální tep je vidět v přehledu jízdy. Naměřené hodnoty se ukládají do historie skutečné jízdy a do exportu FIT i TCX. Při odesílání na Stravu aplikace používá FIT. Poslední úspěšně připojený pás si aplikace zapamatuje. Při příštím spuštění aplikace se pokusí pás vyhledat a připojit. Uložený hrudní pás a SRAM AXS se hledají po spuštění aplikace až do pěti minut od zahájení skutečné jízdy. Připojená zařízení pak dál posílají údaje. Trenažér se automaticky hledá nejvýš pět minut od spuštění aplikace. Ruční vyhledání nebo připojení zruší automatický pokus pro dané zařízení jen v aktuálním spuštění aplikace.
+
+V **Nastavení → Výpočet kadence…** můžeš zapnout výpočet kadence z Bluetooth čítače Suito a převodu SRAM. Počty zubů zadej v pořadí pozic, které aplikace ukazuje, například `35 48` pro přední pozice 1 a 2. Pro jednopřevodník stačí jedno číslo. Přepočet čítače je nastavitelný a nabízí výchozí hodnotu 24,8, kterou je potřeba ověřit na konkrétním trenažéru. V dialogu uvidíš počet impulzů za minutu. Když chybí čerstvý údaj, platný převod nebo výkon při šlapání, aplikace použije běžnou kadenci z trenažéru.
 
 V dialogu **SRAM AXS…** vyber přehazovačku a probuď ji krátkým stiskem AXS. Po připojení uvidíš baterii a na ověřeném modelu Force AXS také číslo právě zařazeného zadního pastorku. Pokud zařízení hlásí polohu předního přesmykače, zobrazí se vedle něj i číslo předního převodníku. Výběr zařízení se obnoví při příštím spuštění. Pokud použiješ samostatné párování převodu, Windows uloží klíč chráněný pod tvým účtem.
 

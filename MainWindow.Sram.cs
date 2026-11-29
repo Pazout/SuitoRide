@@ -112,6 +112,9 @@ public partial class MainWindow
                             sramGearPaired = true;
                             sramGearRejected = false;
                         }
+                        if (sramFrontGear != gear.Front || sramRearGear != gear.Rear)
+                            wheelCounter.Reset();
+                        sramGearReceived = DateTime.UtcNow;
                         sramFrontGear = gear.Front;
                         sramRearGear = gear.Rear;
                         RenderSramDisplay();

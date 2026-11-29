@@ -70,7 +70,7 @@ public partial class MainWindow
 
                 var now = DateTime.UtcNow;
                 double? liveSpeed = now - lastData <= StartTelemetryTimeout ? trainerSpeed : null;
-                double? liveCadence = now - cadenceReceived <= StartTelemetryTimeout ? currentCadence : null;
+                double? liveCadence = ReadCadence(now, StartTelemetryTimeout).Rpm;
                 int? remaining = sequence.Update(clock.Elapsed, liveSpeed, liveCadence);
                 if (remaining == 0) break;
 
