@@ -28,8 +28,7 @@
       </Viewbox>
       <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
         <StackPanel Orientation="Horizontal">
-          <local:ActionButton Content="{local:Ui 'Vybrat složku tras', Prompt=True}" Icon="{x:Static local:ButtonIcons.Folder}" Click="ChooseFolder"/>
-          <local:ActionButton Content="{local:Ui 'Dropbox', Prompt=True}" Icon="{x:Static local:ButtonIcons.Dropbox}" Click="ShowDropboxSettings" ToolTip="{local:Ui 'Složky Dropboxu'}"/>
+          <local:ActionButton Content="{local:Ui 'Složky tras a tréninků', Prompt=True}" Icon="{x:Static local:ButtonIcons.Folder}" Click="ShowFolderSettings"/>
           <local:ActionButton Content="{local:Ui 'Obnovit katalog'}" Icon="{x:Static local:ButtonIcons.Refresh}" Click="RefreshCatalog"/>
           <ComboBox x:Name="Catalog" SelectionChanged="CatalogSelectionChanged" Width="300" Margin="0,0,6,4" HorizontalContentAlignment="Stretch">
             <ComboBox.ItemTemplate>

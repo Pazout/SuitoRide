@@ -1,16 +1,16 @@
 using System.IO;
 using System.Text;
-using System.Text.Json;
 
 namespace SuitoRide;
 
-internal sealed class DropboxRideArchive
+internal sealed class RideArchive
 {
     readonly string settingsPath;
 
-    public DropboxRideArchive(string? directory = null)
+    public RideArchive(string? directory = null)
     {
         directory ??= Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SuitoRide");
+        // Keep the existing settings filename so upgrades retain the selected folder.
         settingsPath = Path.Combine(directory, "dropbox-ride-folder.txt");
     }
 
@@ -55,28 +55,5 @@ internal sealed class DropboxRideArchive
             File.Move(temp, target, overwrite);
         }
         finally { if (File.Exists(temp)) File.Delete(temp); }
-    }
-
-    public static string? FindDropboxFolder()
-    {
-        foreach (var location in new[] { Environment.SpecialFolder.ApplicationData, Environment.SpecialFolder.LocalApplicationData })
-        {
-            string info = Path.Combine(Environment.GetFolderPath(location), "Dropbox", "info.json");
-            if (!File.Exists(info)) continue;
-            try
-            {
-                using var document = JsonDocument.Parse(File.ReadAllText(info));
-                if (document.RootElement.ValueKind != JsonValueKind.Object) continue;
-                foreach (var account in document.RootElement.EnumerateObject())
-                {
-                    if (account.Value.ValueKind != JsonValueKind.Object ||
-                        !account.Value.TryGetProperty("path", out var path) || path.ValueKind != JsonValueKind.String) continue;
-                    string? folder = path.GetString();
-                    if (Path.IsPathFullyQualified(folder ?? "") && Directory.Exists(folder)) return folder;
-                }
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
-        }
-        return null;
     }
 }

@@ -5,16 +5,15 @@ using Microsoft.Win32;
 
 namespace SuitoRide;
 
-internal sealed class DropboxSettingsWindow : SuitoDialog
+internal sealed class FolderSettingsWindow : SuitoDialog
 {
-    public DropboxSettingsWindow(string? catalog, DropboxRideArchive archive, Action<string> setCatalog)
+    public FolderSettingsWindow(string? catalog, RideArchive archive, Action<string> setCatalog)
     {
-        Title = UiText.Get("Složky Dropboxu");
+        Title = UiText.Get("Složky tras a tréninků");
         Width = 520;
         SizeToContent = SizeToContent.Height;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
-        string? dropbox = DropboxRideArchive.FindDropboxFolder();
         var panel = new StackPanel { Margin = new Thickness(16) };
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
         var catalogPath = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 5) };
@@ -31,7 +30,7 @@ internal sealed class DropboxSettingsWindow : SuitoDialog
         actions.Children.Add(disable);
         panel.Children.Add(new TextBlock
         {
-            Text = UiText.Get("Vyber místní složky synchronizované aplikací Dropbox ve Windows."),
+            Text = UiText.Get("Fungují místní složky i složky synchronizované přes Dropbox, OneDrive nebo Google Drive."),
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10)
         });
         panel.Children.Add(new TextBlock { Text = UiText.Get("Katalog GPX"), FontWeight = FontWeights.SemiBold });
@@ -80,12 +79,12 @@ internal sealed class DropboxSettingsWindow : SuitoDialog
             }
         }
 
-        pickCatalog.Click += (_, _) => Choose(UiText.Get("Vyberte složku s GPX trasami"), dropbox ?? catalog, selected =>
+        pickCatalog.Click += (_, _) => Choose(UiText.Get("Vyberte složku s GPX trasami"), catalog, selected =>
         {
             setCatalog(selected);
             catalog = selected;
         });
-        pickArchive.Click += (_, _) => Choose(UiText.Get("Vybrat složku pro FIT"), Directory.Exists(destination) ? destination : dropbox, selected =>
+        pickArchive.Click += (_, _) => Choose(UiText.Get("Vybrat složku pro FIT"), destination, selected =>
         {
             archive.SaveFolder(selected);
             destination = selected;

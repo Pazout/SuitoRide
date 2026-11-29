@@ -37,9 +37,11 @@ Přes **Hrudní pás** připojíš snímač s Bluetooth LE Heart Rate Service. A
 
 V dialogu **SRAM AXS…** vyber přehazovačku a probuď ji krátkým stiskem AXS. Po připojení uvidíš baterii a na ověřeném modelu Force AXS také živý zadní převod. Číslo zůstává viditelné během jízdy. Výběr zařízení se obnoví při příštím spuštění. Pokud použiješ samostatné párování převodu, Windows uloží klíč chráněný pod tvým účtem.
 
-## Dropbox
+## Složky tras a tréninků
 
-Tlačítko **Dropbox** u katalogu tras umožňuje vybrat místní složku s GPX a samostatnou složku pro automatické ukládání FIT. Po uložení skutečné jízdy do historie se její FIT zkopíruje do zvoleného umístění. Synchronizaci na účet provádí aplikace Dropbox ve Windows.
+Pod tlačítkem **Složky tras a tréninků…** vybereš složku katalogu GPX a volitelně složku pro automatické ukládání FIT. Po uložení skutečné jízdy do historie aplikace uloží FIT do zvolené složky. Můžeš používat běžné místní složky i složky synchronizované přes Dropbox, OneDrive nebo Google Drive.
+
+Pokud připravuješ trasy na jiném počítači, ulož GPX do synchronizované složky. Na počítači u trenažéru počkej na synchronizaci a klikni na **Obnovit katalog**. Soubory FIT můžeš stejným způsobem zpracovat na druhém počítači. Synchronizaci zajišťuje klient vybrané služby.
 
 ## Historie a sdílení
 

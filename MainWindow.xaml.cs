@@ -629,13 +629,6 @@ public partial class MainWindow : Window
         try{if(File.Exists(settingsFile)){catalogFolder=File.ReadAllText(settingsFile).Trim();RefreshCatalogCore();}}
         catch(Exception ex){CatalogInfo.Text=UiText.Get("Katalog nelze načíst: ")+ex.Message;}
     }
-    void ChooseFolder(object s,RoutedEventArgs e)
-    {
-        var dlg=new OpenFolderDialog{Title=UiText.Get("Vyberte složku s GPX trasami"),Multiselect=false};
-        if(dlg.ShowDialog()!=true)return;
-        try { SetCatalogFolder(dlg.FolderName); }
-        catch(Exception ex) { CatalogInfo.Text=UiText.Get("Složku nelze uložit: ")+ex.Message; }
-    }
     void SetCatalogFolder(string folder)
     {
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(settingsFile)!);
@@ -644,8 +637,8 @@ public partial class MainWindow : Window
         RefreshCatalogCore();
     }
 
-    void ShowDropboxSettings(object sender, RoutedEventArgs e) =>
-        new DropboxSettingsWindow(catalogFolder, dropboxArchive, SetCatalogFolder) { Owner = this }.ShowDialog();
+    void ShowFolderSettings(object sender, RoutedEventArgs e) =>
+        new FolderSettingsWindow(catalogFolder, rideArchive, SetCatalogFolder) { Owner = this }.ShowDialog();
 
     void RefreshCatalog(object s,RoutedEventArgs e)=>RefreshCatalogCore();
     void RefreshCatalogCore()
@@ -1019,7 +1012,7 @@ public partial class MainWindow : Window
         }
     }
     readonly RideHistoryStore historyStore=new();
-    readonly DropboxRideArchive dropboxArchive = new();
+    readonly RideArchive rideArchive = new();
     RideSession? session;
     RideRecord? pendingRide;
     double? currentPower, currentCadence;
@@ -1068,11 +1061,11 @@ public partial class MainWindow : Window
             ridePhotoSaves = Task.WhenAll(ridePhotoSaves, SaveRideSnapshotAsync(snapshot, ride.Id));
         try
         {
-            if (dropboxArchive.Export(ride)) status += " " + UiText.Get("Kopie FIT uložena do složky Dropboxu.");
+            if (rideArchive.Export(ride)) status += " " + UiText.Get("Kopie FIT uložena do zvolené složky.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            status += " " + UiText.Get("Kopii do složky Dropboxu se nepodařilo uložit: ") + ex.Message;
+            status += " " + UiText.Get("Kopii FIT se nepodařilo uložit: ") + ex.Message;
         }
         return status;
     }

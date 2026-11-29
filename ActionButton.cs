@@ -36,7 +36,6 @@ public static class ButtonIcons
     public static Geometry Save { get; } = Draw("M2,2H11L14,5V14H2Z M5,2V6H10V2 M5,14V9H11V14");
     public static Geometry Folder { get; } = Draw("M1,13V3H6L8,5H15V13Z");
     public static Geometry OpenFolder { get; } = Draw("M1,13V3H6L8,5H14V7 M1,13L4,7H15L12,13Z");
-    public static Geometry Dropbox { get; } = Draw("M8,4L4.5,1.5 1,4 4.5,6.5Z M8,4L11.5,1.5 15,4 11.5,6.5Z M8,9L4.5,6.5 1,9 4.5,11.5Z M8,9L11.5,6.5 15,9 11.5,11.5Z M5,13L8,15 11,13");
     public static Geometry Refresh { get; } = Draw("M14,2V6H10 M14,6 A6,6 0 1 0 14,10");
     public static Geometry Route { get; } = Draw("M4,5H10 A3,3 0 0 1 10,11H6 M4,5 A1.5,1.5 0 1 1 1,5 A1.5,1.5 0 1 1 4,5 M6,11 A1.5,1.5 0 1 1 3,11 A1.5,1.5 0 1 1 6,11");
     public static Geometry Edit { get; } = Draw("M2,14L3,10 11,2 14,5 6,13Z M9,4L12,7");
