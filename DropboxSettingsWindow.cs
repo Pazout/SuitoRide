@@ -20,7 +20,7 @@ internal sealed class DropboxSettingsWindow : SuitoDialog
         var catalogPath = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 5) };
         var archivePath = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 5) };
         var pickCatalog = new ActionButton(ButtonIcons.Folder, "Vybrat složku GPX", prompt: true) { Padding = new Thickness(9, 5, 9, 5), HorizontalAlignment = HorizontalAlignment.Left };
-        var pickArchive = new ActionButton(ButtonIcons.Folder, "Vybrat složku pro TCX", prompt: true) { Padding = new Thickness(9, 5, 9, 5) };
+        var pickArchive = new ActionButton(ButtonIcons.Folder, "Vybrat složku pro FIT", prompt: true) { Padding = new Thickness(9, 5, 9, 5) };
         var disable = new ActionButton(ButtonIcons.Stop, "Vypnout automatické ukládání")
         {
             Padding = new Thickness(9, 5, 9, 5),
@@ -39,7 +39,7 @@ internal sealed class DropboxSettingsWindow : SuitoDialog
         panel.Children.Add(pickCatalog);
         panel.Children.Add(new TextBlock
         {
-            Text = UiText.Get("Automatické ukládání jízd jako TCX"), FontWeight = FontWeights.SemiBold,
+            Text = UiText.Get("Automatické ukládání jízd jako FIT"), FontWeight = FontWeights.SemiBold,
             Margin = new Thickness(0, 12, 0, 0)
         });
         panel.Children.Add(archivePath);
@@ -85,7 +85,7 @@ internal sealed class DropboxSettingsWindow : SuitoDialog
             setCatalog(selected);
             catalog = selected;
         });
-        pickArchive.Click += (_, _) => Choose(UiText.Get("Vybrat složku pro TCX"), Directory.Exists(destination) ? destination : dropbox, selected =>
+        pickArchive.Click += (_, _) => Choose(UiText.Get("Vybrat složku pro FIT"), Directory.Exists(destination) ? destination : dropbox, selected =>
         {
             archive.SaveFolder(selected);
             destination = selected;

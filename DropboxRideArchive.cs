@@ -36,11 +36,11 @@ internal sealed class DropboxRideArchive
     {
         string? folder = LoadFolder();
         if (folder == null) return false;
-        string filename = FormattableString.Invariant($"SuitoRide-{ride.StartedAt:yyyy-MM-dd-HHmm}-{ride.Id:N}.tcx");
+        string filename = FormattableString.Invariant($"SuitoRide-{ride.StartedAt:yyyy-MM-dd-HHmm}-{ride.Id:N}.fit");
         string target = Path.Combine(folder, filename);
         if (!File.Exists(target))
         {
-            try { WriteAtomic(target, TcxExporter.Create(ride), overwrite: false); }
+            try { WriteAtomic(target, FitExporter.Create(ride), overwrite: false); }
             catch (IOException) when (File.Exists(target)) { }
         }
         return true;

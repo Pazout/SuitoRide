@@ -1068,7 +1068,7 @@ public partial class MainWindow : Window
             ridePhotoSaves = Task.WhenAll(ridePhotoSaves, SaveRideSnapshotAsync(snapshot, ride.Id));
         try
         {
-            if (dropboxArchive.Export(ride)) status += " " + UiText.Get("Kopie TCX uložena do složky Dropboxu.");
+            if (dropboxArchive.Export(ride)) status += " " + UiText.Get("Kopie FIT uložena do složky Dropboxu.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {

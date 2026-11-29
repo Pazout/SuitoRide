@@ -23,7 +23,7 @@ internal sealed class HistoryWindow : SuitoDialog
         var actions=new WrapPanel{Margin=new Thickness(0,0,0,8)};
         connect=new ActionButton(ButtonIcons.Connect, "Propojit Stravu", prompt: true){ Padding=new Thickness(9,5,9,5),Margin=new Thickness(0,0,8,5)};
         send=new ActionButton(ButtonIcons.Upload, "Odeslat vybranou jízdu na Stravu", prompt: true){ Padding=new Thickness(9,5,9,5),Margin=new Thickness(0,0,8,5)};
-        export=new ActionButton(ButtonIcons.Save, "Uložit TCX", prompt: true){ Padding=new Thickness(9,5,9,5),Margin=new Thickness(0,0,8,5)};
+        export=new ActionButton(ButtonIcons.Save, "Uložit trénink", prompt: true){ Padding=new Thickness(9,5,9,5),Margin=new Thickness(0,0,8,5)};
         routePhotos=new ActionButton(ButtonIcons.Panorama, "Fotky z trasy", prompt: true){ Padding=new Thickness(9,5,9,5),Margin=new Thickness(0,0,8,5)};
         forget=new ActionButton(ButtonIcons.Disconnect, "Odebrat uložené spojení", prompt: true){ Padding=new Thickness(9,5,9,5),Margin=new Thickness(0,0,8,5)};
         actions.Children.Add(connect);actions.Children.Add(send);actions.Children.Add(export);actions.Children.Add(routePhotos);actions.Children.Add(forget);
@@ -58,10 +58,30 @@ internal sealed class HistoryWindow : SuitoDialog
     void ExportRide(object s,RoutedEventArgs e)
     {
         if(grid.SelectedItem is not RideRecord ride){status.Text=UiText.Get("Nejprve vyber jízdu.");return;}
-        var dlg=new SaveFileDialog{Filter=UiText.Get("Trénink TCX (*.tcx)|*.tcx"),DefaultExt=".tcx",AddExtension=true,FileName=$"SuitoRide-{ride.StartedAt:yyyy-MM-dd-HHmm}.tcx"};
-        if(dlg.ShowDialog(this)!=true)return;
-        try{File.WriteAllBytes(dlg.FileName,TcxExporter.Create(ride));status.Text=UiText.Get("Soubor TCX byl uložen.");}
-        catch(Exception ex){status.Text=UiText.Get("TCX nelze uložit: ")+ex.Message;}
+        var dialog = new SaveFileDialog
+        {
+            Filter = UiText.Get("Trénink FIT (*.fit)|*.fit") + "|" + UiText.Get("Trénink TCX (*.tcx)|*.tcx"),
+            AddExtension = true,
+            FileName = $"SuitoRide-{ride.StartedAt:yyyy-MM-dd-HHmm}"
+        };
+        if (dialog.ShowDialog(this) != true) return;
+
+        string extension = Path.GetExtension(dialog.FileName);
+        bool fit = extension.Equals(".fit", StringComparison.OrdinalIgnoreCase);
+        if (!fit && !extension.Equals(".tcx", StringComparison.OrdinalIgnoreCase))
+        {
+            status.Text = UiText.Get("Zvol příponu .fit nebo .tcx.");
+            return;
+        }
+        try
+        {
+            File.WriteAllBytes(dialog.FileName, fit ? FitExporter.Create(ride) : TcxExporter.Create(ride));
+            status.Text = UiText.Get(fit ? "Soubor FIT byl uložen." : "Soubor TCX byl uložen.");
+        }
+        catch (Exception ex)
+        {
+            status.Text = UiText.Get(fit ? "FIT nelze uložit: " : "TCX nelze uložit: ") + ex.Message;
+        }
     }
     void OpenRoutePhotos(object sender, RoutedEventArgs e)
     {

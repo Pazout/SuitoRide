@@ -130,12 +130,10 @@ internal sealed class StravaService
             long uploadId;
             if(receipt?.UploadId is long pending)uploadId=pending;
             else {
-                byte[] tcx=TcxExporter.Create(ride);
-                using var form=new MultipartFormDataContent();
-                form.Add(new ByteArrayContent(tcx),"file",$"suitoride-{ride.Id:N}.tcx");
-                form.Add(new StringContent("tcx"),"data_type");
-                form.Add(new StringContent("VirtualRide"),"sport_type");
-                form.Add(new StringContent("1"),"trainer");
+                byte[] fit = FitExporter.Create(ride);
+                using var form = new MultipartFormDataContent();
+                form.Add(new ByteArrayContent(fit), "file", $"suitoride-{ride.Id:N}.fit");
+                form.Add(new StringContent("fit"), "data_type");
                 form.Add(new StringContent(name), "name");
                 if (!string.IsNullOrWhiteSpace(description)) form.Add(new StringContent(description), "description");
                 form.Add(new StringContent($"suitoride-{ride.Id:N}"),"external_id");

@@ -33,17 +33,17 @@ Nejprve načti GPX. Tlačítkem **Referenční jízda…** vyber z historie jíz
 
 ## Hrudní pás a elektronické řazení
 
-Přes **Hrudní pás** připojíš snímač s Bluetooth LE Heart Rate Service. Aktuální tep je vidět v přehledu jízdy. Naměřené hodnoty se ukládají do historie skutečné jízdy a do exportu TCX, který aplikace používá i při odesílání na Stravu. Poslední úspěšně připojený pás si aplikace zapamatuje. Při příštím spuštění aplikace se pokusí pás vyhledat a připojit. Automatické vyhledávání pásu i trenažéru běží nejvýš pět minut. Ruční vyhledání nebo připojení zruší automatický pokus pro dané zařízení jen v aktuálním spuštění aplikace.
+Přes **Hrudní pás** připojíš snímač s Bluetooth LE Heart Rate Service. Aktuální tep je vidět v přehledu jízdy. Naměřené hodnoty se ukládají do historie skutečné jízdy a do exportu FIT i TCX. Při odesílání na Stravu aplikace používá FIT. Poslední úspěšně připojený pás si aplikace zapamatuje. Při příštím spuštění aplikace se pokusí pás vyhledat a připojit. Automatické vyhledávání pásu i trenažéru běží nejvýš pět minut. Ruční vyhledání nebo připojení zruší automatický pokus pro dané zařízení jen v aktuálním spuštění aplikace.
 
 V dialogu **SRAM AXS…** vyber přehazovačku a probuď ji krátkým stiskem AXS. Po připojení uvidíš baterii a na ověřeném modelu Force AXS také živý zadní převod. Číslo zůstává viditelné během jízdy. Výběr zařízení se obnoví při příštím spuštění. Pokud použiješ samostatné párování převodu, Windows uloží klíč chráněný pod tvým účtem.
 
 ## Dropbox
 
-Tlačítko **Dropbox** u katalogu tras umožňuje vybrat místní složku s GPX a samostatnou složku pro automatické ukládání TCX. Po uložení skutečné jízdy do historie se její TCX zkopíruje do zvoleného umístění. Synchronizaci na účet provádí aplikace Dropbox ve Windows.
+Tlačítko **Dropbox** u katalogu tras umožňuje vybrat místní složku s GPX a samostatnou složku pro automatické ukládání FIT. Po uložení skutečné jízdy do historie se její FIT zkopíruje do zvoleného umístění. Synchronizaci na účet provádí aplikace Dropbox ve Windows.
 
 ## Historie a sdílení
 
-Skutečné jízdy se ukládají do historie. Vybranou jízdu lze exportovat jako TCX nebo ručně odeslat na Stravu. Ukázkové jízdy se do historie neukládají. V polovině skutečné jízdy se uloží snímek okna, který najdeš přes **Fotky z trasy…**. Obsah mapového panelu závisí na použitém pohledu. Při dojezdu do cíle zazní krátký pokřik.
+Skutečné jízdy se ukládají do historie. Tlačítkem **Uložit trénink…** vyexportuješ vybranou jízdu jako FIT nebo TCX. Odeslání na Stravu používá FIT typu virtuální cyklistika. FIT obsahuje trasu, výšku a telemetrii, kterou má daná jízda uloženou. Ukázkové jízdy se do historie neukládají. V polovině skutečné jízdy se uloží snímek okna, který najdeš přes **Fotky z trasy…**. Obsah mapového panelu závisí na použitém pohledu. Při dojezdu do cíle zazní krátký pokřik.
 
 Před odesláním na Stravu lze upravit název a přidat popis.
 
