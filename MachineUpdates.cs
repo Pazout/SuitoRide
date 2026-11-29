@@ -15,11 +15,41 @@ internal static class MachineUpdates
 
     public static bool IsSharedInstallation => IsInstalledExecutable(Environment.ProcessPath);
 
+    public static Version? InstalledVersion =>
+        File.Exists(Executable) && Version.TryParse(FileVersionInfo.GetVersionInfo(Executable).FileVersion, out var version)
+            ? new Version(version.Major, version.Minor, Math.Max(0, version.Build)) : null;
+
+    public static void OpenInstalled()
+    {
+        using var process = Process.Start(new ProcessStartInfo(Executable) { WorkingDirectory = InstallFolder, UseShellExecute = true })
+            ?? throw new InvalidOperationException();
+    }
+
+    internal static bool IsLegacyPersonalCopy(string? path, string localApplicationData) =>
+        string.Equals(path, Path.Combine(localApplicationData, "SuitoRide", "SuitoRide.exe"), StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsLegacyPersonalInstallation => IsLegacyPersonalCopy(
+        Environment.ProcessPath, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+
+    public static bool TryOpenInstalledFromLegacyCopy(Version current)
+    {
+        if (!IsLegacyPersonalInstallation)
+            return false;
+        try
+        {
+            if (InstalledVersion is not { } installed || installed < new Version(current.Major, current.Minor, Math.Max(0, current.Build)))
+                return false;
+            OpenInstalled();
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
     public static async Task StartAsync(Version version)
     {
-        if (!IsSharedInstallation)
-            throw new InvalidOperationException();
-
         using var script = typeof(MachineUpdates).Assembly.GetManifestResourceStream("SuitoRide.Assets.MachineUpdate.ps1")
             ?? throw new InvalidOperationException();
         using var reader = new StreamReader(script);
@@ -62,7 +92,7 @@ internal static class MachineUpdates
 
             $exe = {{Quote(Executable)}}
             if ([IO.File]::Exists($exe)) {
-                Start-Process -FilePath $exe -WorkingDirectory ([IO.Path]::GetDirectoryName($exe))
+                Start-Process -FilePath $exe -WorkingDirectory ([IO.Path]::GetDirectoryName($exe)) -WindowStyle Normal
             }
             """;
 

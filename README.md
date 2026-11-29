@@ -60,7 +60,9 @@ Pro společnou jízdu použijte shodnou GPX trasu včetně směru a vybraného �
 
 ## Nastavení a vývoj
 
-Tlačítko **Zkontrolovat aktualizace** nabídne novější veřejný balíček z GitHubu. Ve společné instalaci ve složce `Program Files\SuitoRide` se aplikace aktualizuje na místě po potvrzení správcem a zástupce ve Startu dál funguje. Osobní aktualizace se nainstaluje do složky právě spuštěné kopie a aplikace se znovu otevře ze stejné cesty. Nastavení, historie a webová data jsou v adresáři `%LOCALAPPDATA%\SuitoRide` pro každý účet Windows. Klíče a přístupové tokeny se ukládají zašifrované pro aktuální účet Windows.
+V rozbalené nebo starší osobní kopii klikni na **Společná instalace…**. Aplikace nabídne přechod na již nainstalovanou společnou verzi nebo nainstaluje aktuální veřejné vydání do `Program Files\SuitoRide`. Instalaci stačí jednou potvrdit jako správce. Každý účet pak spouští **Suito Ride** ze společného zástupce v nabídce Start.
+
+Ve společné instalaci stačí spustit **Zkontrolovat aktualizace** v jednom účtu. Po potvrzení správcem se aktualizuje stejný program pro všechny účty. Před aktualizací ukonči Suito Ride a jeho server společné jízdy v ostatních účtech. Nastavení, historie a webová data jsou v adresáři `%LOCALAPPDATA%\SuitoRide` pro každý účet Windows. Klíče a přístupové tokeny se ukládají zašifrované pro aktuální účet Windows.
 
 Výchozí jazyk vychází z regionálního formátu Windows. V Nastavení lze ručně vybrat češtinu, angličtinu, němčinu, francouzštinu, španělštinu, japonštinu, polštinu nebo slovenštinu. Ruční volba se použije při příštím spuštění; pro nepodporované regionální formáty se používá angličtina.
 

@@ -18,7 +18,9 @@ function Get-Version($path) {
 }
 
 function Assert-Installation {
-    if (([IO.File]::GetAttributes($target) -band [IO.FileAttributes]::ReparsePoint) -or
+    if (![IO.Directory]::Exists($target) -and ![IO.File]::Exists($target)) { return }
+    if (![IO.File]::Exists($exe) -or
+        ([IO.File]::GetAttributes($target) -band [IO.FileAttributes]::ReparsePoint) -or
         ([IO.File]::GetAttributes($exe) -band [IO.FileAttributes]::ReparsePoint)) {
         throw 'Unexpected installation path.'
     }
@@ -116,6 +118,10 @@ function Test-InstallationInUse {
 }
 
 function Set-Installation {
+    if (![IO.Directory]::Exists($target)) {
+        [IO.Directory]::Move($payload, $target)
+        return
+    }
     [IO.Directory]::Move($target, $backup)
     try { [IO.Directory]::Move($payload, $target) }
     catch {
@@ -124,16 +130,44 @@ function Set-Installation {
     }
 }
 
+function Set-CommonShortcut {
+    $programs = [Environment]::GetFolderPath([Environment+SpecialFolder]::CommonPrograms)
+    $shortcut = Join-Path $programs 'Suito Ride.lnk'
+    if ([IO.File]::Exists($shortcut) -and
+        ([IO.File]::GetAttributes($shortcut) -band [IO.FileAttributes]::ReparsePoint)) {
+        throw 'Unexpected shared shortcut path.'
+    }
+    $temporary = Join-Path $programs ('.SuitoRide-' + [guid]::NewGuid().ToString('N') + '.lnk')
+    $shortcutBackup = $temporary + '.bak'
+    try {
+        $shell = New-Object -ComObject WScript.Shell
+        $link = $shell.CreateShortcut($temporary)
+        $link.TargetPath = $exe
+        $link.WorkingDirectory = $target
+        $link.IconLocation = $exe + ',0'
+        $link.Save()
+        if ([IO.File]::Exists($shortcut)) { [IO.File]::Replace($temporary, $shortcut, $shortcutBackup) }
+        else { [IO.File]::Move($temporary, $shortcut) }
+    }
+    finally {
+        if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) }
+        if ([IO.File]::Exists($shortcutBackup)) { [IO.File]::Delete($shortcutBackup) }
+    }
+}
+
 $finished = $false
 try {
-    Assert-Installation
     try {
         $lock = [IO.File]::Open((Join-Path $root '.SuitoRide-update.lock'), [IO.FileMode]::OpenOrCreate,
             [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
     }
     catch [IO.IOException] { exit 2 }
 
-    if ([version](Get-Version $exe).ToString(3) -ge $version) { exit 0 }
+    Assert-Installation
+    if ([IO.File]::Exists($exe) -and [version](Get-Version $exe).ToString(3) -ge $version) {
+        Set-CommonShortcut
+        exit 0
+    }
     if (!(Wait-ForParent) -or (Test-InstallationInUse)) { exit 2 }
 
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
@@ -154,6 +188,7 @@ try {
         throw
     }
     $finished = $true
+    Set-CommonShortcut
     exit 0
 }
 catch { exit 1 }
