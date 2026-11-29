@@ -17,7 +17,14 @@ internal sealed record ReferenceSource(string Name, IReadOnlyList<ReferencePoint
         return new(ride.RouteName, points);
     }
 
-    public static ReferenceSource FromTcx(string path)
+    public static ReferenceSource FromFile(string path) => Path.GetExtension(path).ToLowerInvariant() switch
+    {
+        ".fit" => FitReferenceReader.Read(path),
+        ".tcx" => FromTcx(path),
+        _ => throw InvalidRecording()
+    };
+
+    static ReferenceSource FromTcx(string path)
     {
         using var reader = XmlReader.Create(path, new XmlReaderSettings
         {

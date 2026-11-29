@@ -93,9 +93,9 @@ internal static class FitExporter
         writer.Write((ushort)2100); // FIT profile 21.00.
         writer.Write((uint)(length - 14));
         writer.Write(".FIT"u8);
-        writer.Write(Crc(stream.GetBuffer().AsSpan(0, 12)));
+        writer.Write(FitCrc.Calculate(stream.GetBuffer().AsSpan(0, 12)));
         stream.Position = length;
-        writer.Write(Crc(stream.GetBuffer().AsSpan(0, length)));
+        writer.Write(FitCrc.Calculate(stream.GetBuffer().AsSpan(0, length)));
         return stream.ToArray();
     }
 
@@ -144,18 +144,6 @@ internal static class FitExporter
         if (value is not double number || number < 0 || !double.IsFinite(number)) return invalid;
         double scaled = Math.Round(number * scale, MidpointRounding.AwayFromZero);
         return scaled < invalid ? (long)scaled : invalid;
-    }
-
-    static ushort Crc(ReadOnlySpan<byte> data)
-    {
-        ushort crc = 0;
-        foreach (byte value in data)
-        {
-            crc ^= value;
-            for (int bit = 0; bit < 8; bit++)
-                crc = (ushort)((crc >> 1) ^ ((crc & 1) != 0 ? 0xa001 : 0));
-        }
-        return crc;
     }
 
     sealed class Layout(byte local, ushort global, params (byte Number, byte Type)[] fields)

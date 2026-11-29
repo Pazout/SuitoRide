@@ -10,7 +10,7 @@ internal sealed class ReferenceRideWindow : SuitoDialog
 {
     readonly Func<ReferenceSource, ReferenceRide> match;
     readonly ListBox history;
-    readonly ActionButton useHistory, loadTcx, clear;
+    readonly ActionButton useHistory, loadFile, clear;
     readonly TextBlock status;
     bool busy;
 
@@ -50,10 +50,14 @@ internal sealed class ReferenceRideWindow : SuitoDialog
             if (history.SelectedItem is HistoryChoice choice)
                 _ = SelectAsync(() => ReferenceSource.FromHistory(choice.Ride));
         });
-        loadTcx = Button(ButtonIcons.OpenFolder, "Načíst TCX", () =>
+        loadFile = Button(ButtonIcons.OpenFolder, "Načíst FIT", () =>
         {
-            var open = new OpenFileDialog { Filter = UiText.Get("Trénink TCX (*.tcx)|*.tcx") };
-            if (open.ShowDialog(this) == true) _ = SelectAsync(() => ReferenceSource.FromTcx(open.FileName));
+            var open = new OpenFileDialog
+            {
+                Filter = UiText.Get("Trénink FIT (*.fit)|*.fit") + "|" + UiText.Get("Trénink TCX (*.tcx)|*.tcx")
+            };
+            if (open.ShowDialog(this) == true)
+                _ = SelectAsync(() => ReferenceSource.FromFile(open.FileName));
         }, prompt: true);
         clear = Button(ButtonIcons.Close, "Odebrat referenci", () => { DialogResult = true; });
         clear.IsEnabled = current != null || hasSaved;
@@ -93,7 +97,7 @@ internal sealed class ReferenceRideWindow : SuitoDialog
     {
         bool canClear = clear.IsEnabled;
         busy = true;
-        history.IsEnabled = useHistory.IsEnabled = loadTcx.IsEnabled = clear.IsEnabled = false;
+        history.IsEnabled = useHistory.IsEnabled = loadFile.IsEnabled = clear.IsEnabled = false;
         status.Text = UiText.Get("Ověřuji referenční jízdu…");
         try
         {
@@ -113,7 +117,7 @@ internal sealed class ReferenceRideWindow : SuitoDialog
         finally
         {
             busy = false;
-            history.IsEnabled = loadTcx.IsEnabled = true;
+            history.IsEnabled = loadFile.IsEnabled = true;
             clear.IsEnabled = canClear;
             useHistory.IsEnabled = history.SelectedItem != null;
         }
