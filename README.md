@@ -13,7 +13,7 @@ Suito Ride je aplikace pro Windows pro jízdu po GPX trase na chytrém cyklotren
 
 ## Intervalový trénink ERG
 
-V hlavním okně otevři **Intervalový trénink ERG**, nastav FTP a vyber Lehká vytrvalost, Sweet spot, Krátké intenzivní intervaly nebo Vlastní trénink. Vlastní plán zadávej po řádcích, například `3:30` a `90 %` nebo `180 W`. FTP a vlastní plán můžeš uložit do svého profilu. Pro start stačí připojit trenažér s ovládáním výkonu přes FTMS a začít šlapat. Po pětisekundovém odpočtu se cíle řídí časem jednotlivých intervalů.
+V hlavním okně otevři **Intervalový trénink ERG**, nastav FTP a vyber Lehká vytrvalost, Sweet spot, Krátké intenzivní intervaly nebo Vlastní trénink. Vlastní plán zadávej po řádcích, například `3:30` a `90 %` nebo `180 W`. FTP a vlastní plán můžeš uložit do svého profilu. Pro start stačí připojit trenažér s ovládáním výkonu přes FTMS a začít šlapat. Po pětisekundovém odpočtu se cíle řídí časem jednotlivých intervalů. Před koncem každého intervalu zazní krátké tiky na 3, 2 a 1. Přechod do dalšího intervalu ohlásí delší tón a konec tréninku vítězný zvuk.
 
 Obrazovka ukazuje plán, skutečný výkon, zbývající čas, kadenci a při připojených senzorech také tep a převod SRAM. Když pět sekund nepřicházejí údaje o šlapání, aplikace trénink ukončí a pošle pokyn k zastavení, pokud je trenažér připojený. ERG funguje bez GPX a ukládá se do historie jako indoor cyklistika včetně dostupné telemetrie. FIT obsahuje odjeté intervaly jako kola a jejich souhrny v poznámkách ke krokům tréninku. Při odesílání na Stravu se stejný souhrn předvyplní do editovatelného popisu.
 

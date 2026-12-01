@@ -154,12 +154,13 @@ public partial class MainWindow
                 {
                     workout = new RideSession(name, 0, null);
                     total.Restart();
-                    PlayCountdownSound(true);
                     StartRidePeripheralSearch();
                     live.SetStatus(UiText.Get("Jízda zahájena."));
                 }
                 var interval = Stopwatch.StartNew();
                 intervals.Add(new(block.Seconds, block.Watts, index == 0 ? 0 : workout.ElapsedSeconds, coveredMeters));
+                PlayCountdownSound(true);
+                int lastTickSecond = 0;
                 while (true)
                 {
                     token.ThrowIfCancellationRequested();
@@ -174,7 +175,15 @@ public partial class MainWindow
                     if (seconds - lastMoving >= ErgTelemetryTimeout.TotalSeconds)
                         throw new InvalidOperationException(UiText.Get("Trénink zastaven po pěti sekundách bez šlapání nebo čerstvých údajů."));
 
-                    double left = Math.Max(0, block.Seconds - interval.Elapsed.TotalSeconds);
+                    double elapsed = interval.Elapsed.TotalSeconds;
+                    double left = Math.Max(0, block.Seconds - elapsed);
+                    int remainingSeconds = (int)Math.Ceiling(left);
+                    // Leave room for the 460 ms start tone even in intervals of three seconds or less.
+                    if (elapsed >= 0.5 && remainingSeconds is >= 1 and <= 3 && remainingSeconds != lastTickSecond)
+                    {
+                        PlayCountdownSound(false);
+                        lastTickSecond = remainingSeconds;
+                    }
                     double plannedElapsed = priorBlocks + block.Seconds - left;
                     bool sample = seconds - lastSample >= 1;
                     if (sample)
