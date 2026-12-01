@@ -494,5 +494,6 @@
   "Vývoj FTP v čase": "FTP over time",
   "Datum testu": "Test date",
   "Odhad FTP (W)": "Estimated FTP (W)",
-  "Nejlepší minuta (W)": "Best minute (W)"
+  "Nejlepší minuta (W)": "Best minute (W)",
+  "Dokončil jsi poslední stupeň rampy. Pokud jsi mohl pokračovat, odhad FTP může být nízký.": "You completed the final ramp step. If you could have continued, the FTP estimate may be low."
 }

@@ -17,7 +17,7 @@ V hlavním okně otevři **Intervalový trénink ERG**, nastav FTP a vyber Lehk�
 
 Obrazovka ukazuje plán, skutečný výkon, zbývající čas, kadenci a při připojených senzorech také tep a převod SRAM. Když pět sekund nepřicházejí údaje o šlapání, aplikace trénink ukončí a pošle pokyn k zastavení, pokud je trenažér připojený. ERG funguje bez GPX a ukládá se do historie jako indoor cyklistika včetně dostupné telemetrie. FIT obsahuje odjeté intervaly jako kola a jejich souhrny v poznámkách ke krokům tréninku. Při odesílání na Stravu se stejný souhrn předvyplní do editovatelného popisu.
 
-Tlačítko **Test FTP…** v dialogu ERG spustí rampový test bez nutnosti zadat odhad FTP. Po pěti minutách rozjetí začíná zátěž kolem 80 W a stoupá po 20 W každou minutu. Až výkon neudržíš, přestaň šlapat. Test skončí automaticky, jakmile přicházející údaje potvrdí zhruba tři sekundy bez šlapání. Kdykoli ho můžeš ukončit také tlačítkem **Zastavit**. Odhad je 75 % nejlepší naměřené souvislé minuty v rampě. Pokud jsou údaje dostatečné, aplikace nabídne použití výsledku pro další tréninky. **Historie FTP…** v dialogu ERG ukazuje datum, odhad FTP a výkon nejlepší minuty, včetně grafu vývoje. Platný výsledek se uloží k jízdě i při ponechání předchozího FTP. U starších testů bez uloženého výsledku se historie zpětně nedopočítává.
+Tlačítko **Test FTP…** v dialogu ERG spustí rampový test bez nutnosti zadat odhad FTP. Po pěti minutách rozjetí začíná zátěž kolem 80 W a stoupá po 20 W každou minutu až do 400 W nebo do nižšího limitu trenažéru. Až výkon neudržíš, přestaň šlapat. Test skončí automaticky, jakmile přicházející údaje potvrdí zhruba tři sekundy bez šlapání. Kdykoli ho můžeš ukončit také tlačítkem **Zastavit**. Odhad je 75 % nejlepší naměřené souvislé minuty v rampě. Pokud jsou údaje dostatečné, aplikace nabídne použití výsledku pro další tréninky. **Historie FTP…** v dialogu ERG ukazuje datum, odhad FTP a výkon nejlepší minuty, včetně grafu vývoje. Platný výsledek se uloží k jízdě i při ponechání předchozího FTP. U starších testů bez uloženého výsledku se historie zpětně nedopočítává.
 
 ## Mapy a trasy
 
@@ -57,7 +57,7 @@ Pokud připravuješ trasy na jiném počítači, ulož GPX do synchronizované s
 
 ## Historie a sdílení
 
-Skutečné jízdy se ukládají do historie. Tlačítkem **Uložit trénink…** vyexportuješ vybranou jízdu jako FIT nebo TCX. Odeslání na Stravu používá FIT typu virtuální cyklistika pro jízdy po trase a indoor cyklistika pro ERG. FIT obsahuje trasu, výšku a telemetrii, kterou má daná jízda uloženou. Ukázkové jízdy se do historie neukládají. V polovině skutečné jízdy se uloží snímek okna, který najdeš přes **Fotky z trasy…**. Obsah mapového panelu závisí na použitém pohledu. Při dojezdu do cíle zazní krátký pokřik.
+Skutečné jízdy se ukládají do historie. Tlačítkem **Uložit trénink…** vyexportuješ vybranou jízdu jako FIT nebo TCX. Odeslání na Stravu používá FIT typu virtuální cyklistika pro jízdy po trase a indoor cyklistika pro ERG. FIT obsahuje trasu, výšku a telemetrii, kterou má daná jízda uloženou. U nových jízd přidává i jméno skutečně připojeného Bluetooth trenažéru do pole `device_info`. Ukázkové jízdy se do historie neukládají. V polovině skutečné jízdy se uloží snímek okna, který najdeš přes **Fotky z trasy…**. Obsah mapového panelu závisí na použitém pohledu. Při dojezdu do cíle zazní krátký pokřik.
 
 Před odesláním na Stravu lze upravit název a přidat popis.
 

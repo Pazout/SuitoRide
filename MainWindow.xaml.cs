@@ -330,6 +330,12 @@ public partial class MainWindow : Window
         trainerDialog?.UpdateConnection(control!=null,message,connecting,connecting&&trainerConnectingAutomatically);
     }
 
+    string? ConnectedTrainerName()
+    {
+        if (!TrainerIsConnected || device is not { } trainer) return null;
+        return string.IsNullOrWhiteSpace(trainer.Name) ? selectedTrainer?.Name : trainer.Name;
+    }
+
     async Task ConnectTrainerAsync(BluetoothDeviceChoice selected,bool automatic)
     {
         if(trainerConnection!=null || riding || starting)return;
@@ -469,7 +475,7 @@ public partial class MainWindow : Window
         ResetProfileTelemetry();
         streetRidePhotos=demo ? null : LoadRidePhotoCapture();
         rideSnapshot=null;
-        session=demo?null:new RideSession(RouteName.Text, distance, CurrentRidePosition(), routeHasUnsavedEdits ? null : routeSourcePath);
+        session=demo?null:new RideSession(RouteName.Text, distance, CurrentRidePosition(), routeHasUnsavedEdits ? null : routeSourcePath, ConnectedTrainerName());
         if (demo)
         {
             currentPower=null;

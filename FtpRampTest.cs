@@ -47,14 +47,15 @@ internal sealed class FtpRampTest
 
     public static ErgBlock[] BuildPlan(ErgPowerRange range)
     {
-        const int WarmupSeconds = 300, WarmupWatts = 60, InitialWatts = 80, StepWatts = 20, MaximumWatts = 600;
+        const int WarmupSeconds = 300, WarmupWatts = 60, InitialWatts = 80, StepWatts = 20, MaximumWatts = 400;
         var blocks = new List<ErgBlock>();
         int warmup = Math.Max(WarmupWatts, (int)range.Minimum);
         if (warmup > InitialWatts || !range.TrySetpoint(warmup, out short setpoint))
             throw new InvalidOperationException(UiText.Get("Trenažér neposkytl podporovaný rozsah výkonu pro ERG."));
         blocks.Add(new(WarmupSeconds, setpoint));
         for (int target = InitialWatts; target <= Math.Min(MaximumWatts, (int)range.Maximum); target += StepWatts)
-            if (range.TrySetpoint(target, out short watts) && (blocks.Count == 1 || watts > blocks[^1].Watts))
+            if (range.TrySetpoint(target, out short watts) && watts <= MaximumWatts &&
+                (blocks.Count == 1 || watts > blocks[^1].Watts))
                 blocks.Add(new((int)WindowSeconds, watts));
         if (blocks.Count < 3)
             throw new InvalidOperationException(UiText.Get("Trenažér neposkytl podporovaný rozsah výkonu pro ERG."));

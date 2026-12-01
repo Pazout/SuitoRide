@@ -141,6 +141,7 @@ public partial class MainWindow
         double priorBlocks = 0;
         bool attemptedStart = false;
         bool reachedLimit = false;
+        bool finishedRamp = false;
         bool canRecordFtp = false;
         DateTime rampStarted = DateTime.MaxValue;
         string result = "Přerušeno";
@@ -160,7 +161,7 @@ public partial class MainWindow
                 token.ThrowIfCancellationRequested();
                 if (workout == null)
                 {
-                    workout = new RideSession(name, 0, null);
+                    workout = new RideSession(name, 0, null, trainerName: ConnectedTrainerName());
                     total.Restart();
                     StartRidePeripheralSearch();
                     live.SetStatus(UiText.Get("Jízda zahájena."));
@@ -218,6 +219,7 @@ public partial class MainWindow
                 priorBlocks += block.Seconds;
             }
             result = "Dokončeno";
+            finishedRamp = rampTest != null && !reachedLimit;
             canRecordFtp = rampTest != null && (reachedLimit || HasFreshRampTelemetry(DateTime.UtcNow));
             text = UiText.Get(reachedLimit ? "Test FTP ukončen po zastavení šlapání."
                 : rampTest == null ? "Trénink dokončen." : "Test FTP dokončen.");
@@ -257,7 +259,7 @@ public partial class MainWindow
             }
             live.StopRequested -= cancellation.Cancel;
             if (rampTest != null && !live.CloseAfterStop)
-                text += " " + (measurement != null ? OfferFtpResult(live, measurement) : UiText.Get("Test nemá dostatek spolehlivých dat pro odhad FTP."));
+                text += " " + (measurement != null ? OfferFtpResult(live, measurement, finishedRamp) : UiText.Get("Test nemá dostatek spolehlivých dat pro odhad FTP."));
             Status.Text = text;
             live.Finish(text);
         }
@@ -272,11 +274,13 @@ public partial class MainWindow
     bool HasFreshRampTelemetry(DateTime now) =>
         FtpRampTest.IsFresh(now, lastData) && FtpRampTest.IsFresh(now, powerReceived);
 
-    static string OfferFtpResult(ErgLiveWindow live, FtpTestMeasurement measurement)
+    static string OfferFtpResult(ErgLiveWindow live, FtpTestMeasurement measurement, bool finishedRamp)
     {
         int estimate = measurement.EstimatedWatts;
         var settings = ErgPreferences.Load();
         string result = UiText.Format($"Odhad FTP: {estimate} W. Nejlepší minuta: {measurement.BestMinuteWatts:F0} W.");
+        if (finishedRamp)
+            result += " " + UiText.Get("Dokončil jsi poslední stupeň rampy. Pokud jsi mohl pokračovat, odhad FTP může být nízký.");
         string prompt = result + Environment.NewLine + UiText.Format($"Použít místo dosavadních {settings.Ftp} W?");
         if (MessageBox.Show(live, prompt, UiText.Get("Test FTP"), MessageBoxButton.YesNo,
             MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return result;

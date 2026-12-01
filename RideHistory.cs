@@ -15,7 +15,7 @@ public sealed record RideRecord(
     Guid Id, DateTimeOffset StartedAt, string RouteName, string Result,
     double DurationSeconds, double DistanceMeters, double? AveragePowerWatts, IReadOnlyList<RideSample>? Samples = null,
     string? RoutePath = null, RidePosition? StartPosition = null, RidePosition? EndPosition = null, bool IndoorWorkout = false,
-    IReadOnlyList<RideInterval>? Intervals = null, FtpTestMeasurement? Ftp = null)
+    IReadOnlyList<RideInterval>? Intervals = null, FtpTestMeasurement? Ftp = null, string? TrainerName = null)
 {
     public string DateDisplay => StartedAt.ToLocalTime().ToString("g");
     [System.Text.Json.Serialization.JsonIgnore]
@@ -34,14 +34,16 @@ internal sealed class RideSession
     readonly string? routePath;
     readonly RidePosition? startPosition;
     readonly double initialDistance;
+    readonly string? trainerName;
     double powerSum, powerSeconds;
     readonly List<RideSample> samples=[];
-    public RideSession(string name, double distance, RidePosition? startPosition, string? path = null)
+    public RideSession(string name, double distance, RidePosition? startPosition, string? path = null, string? trainerName = null)
     {
         routeName = name;
         initialDistance = distance;
         this.startPosition = startPosition;
         routePath = path;
+        this.trainerName = trainerName;
     }
     public double ElapsedSeconds => clock.Elapsed.TotalSeconds;
     public double? AveragePowerWatts => powerSeconds > 0 ? powerSum / powerSeconds : null;
@@ -58,7 +60,7 @@ internal sealed class RideSession
     {
         clock.Stop();
         return new(Guid.NewGuid(), startedAt, routeName, result, clock.Elapsed.TotalSeconds,
-            Math.Max(0,distance-initialDistance), AveragePowerWatts, samples.ToArray(), routePath, startPosition, endPosition);
+            Math.Max(0,distance-initialDistance), AveragePowerWatts, samples.ToArray(), routePath, startPosition, endPosition, TrainerName: trainerName);
     }
 }
 

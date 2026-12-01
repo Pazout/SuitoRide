@@ -14,6 +14,7 @@ internal static class FitExporter
 
     // FIT global message and field numbers from the activity profile.
     static readonly Layout FileId = new(0, 0, (0, Enum), (1, UInt16), (2, UInt16), (4, UInt32));
+    static readonly Layout TrainerDeviceInfo = new(9, 23, (Timestamp, UInt32), (0, UInt8), (2, UInt16), (25, Enum));
     static readonly Layout Sport = new(1, 12, (0, Enum), (1, Enum));
     static readonly Layout Event = new(2, 21, (Timestamp, UInt32), (0, Enum), (1, Enum));
     static readonly Layout Record = new(3, 20, (Timestamp, UInt32), (0, SInt32), (1, SInt32),
@@ -54,6 +55,7 @@ internal static class FitExporter
 
         FileId.Define(writer);
         FileId.Write(writer, [4, 255, 1, start]); // Activity file, manufacturer Development.
+        WriteTrainerDeviceInfo(writer, start, ride.TrainerName);
         Sport.Define(writer);
         Sport.Write(writer, [Cycling, subSport]);
         if (intervals.Length > 0) WriteWorkout(writer, ride.RouteName, intervals);
@@ -112,6 +114,32 @@ internal static class FitExporter
         stream.Position = length;
         writer.Write(FitCrc.Calculate(stream.GetBuffer().AsSpan(0, length)));
         return stream.ToArray();
+    }
+
+    static void WriteTrainerDeviceInfo(BinaryWriter writer, long start, string? trainerName)
+    {
+        if (string.IsNullOrWhiteSpace(trainerName)) return;
+
+        const int EliteManufacturer = 86, TrainerIndex = 1, BluetoothLowEnergy = 3;
+        string name = trainerName.Trim();
+        ushort manufacturer = ushort.MaxValue;
+        var model = name.StartsWith("Elite ", StringComparison.OrdinalIgnoreCase) ? name[6..].TrimStart() : name;
+        if (model.Equals("Suito-T", StringComparison.OrdinalIgnoreCase) ||
+            model.StartsWith("Suito-T ", StringComparison.OrdinalIgnoreCase))
+        {
+            name = "Elite Suito-T";
+            manufacturer = EliteManufacturer;
+        }
+        else if (model.Equals("Suito", StringComparison.OrdinalIgnoreCase) ||
+                 model.StartsWith("Suito ", StringComparison.OrdinalIgnoreCase))
+        {
+            name = "Elite Suito";
+            manufacturer = EliteManufacturer;
+        }
+
+        var bytes = FitText(name.Replace('\0', ' '));
+        TrainerDeviceInfo.Define(writer, (27, (byte)(bytes.Length + 1)));
+        TrainerDeviceInfo.Write(writer, [start, TrainerIndex, manufacturer, BluetoothLowEnergy], bytes, bytes.Length + 1);
     }
 
     static void WriteWorkout(BinaryWriter writer, string name, RideIntervalSummary[] intervals)
