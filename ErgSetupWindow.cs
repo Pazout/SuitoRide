@@ -23,6 +23,7 @@ internal sealed class ErgSetupWindow : SuitoDialog
     readonly ActionButton remove = new(ButtonIcons.Trash, "Odebrat interval");
 
     public (ErgWorkout Workout, int Ftp)? Selection { get; private set; }
+    public bool RampTestRequested { get; private set; }
 
     public ErgSetupWindow(ErgPreferences preferences)
     {
@@ -65,6 +66,7 @@ internal sealed class ErgSetupWindow : SuitoDialog
         footer.Children.Add(actions);
         AddButton(actions, new ActionButton(ButtonIcons.Save, "Uložit nastavení"), (_, _) => Save());
         AddButton(actions, new ActionButton(ButtonIcons.Play, "Spustit trénink"), (_, _) => Start());
+        AddButton(actions, new ActionButton(ButtonIcons.Fit, "Test FTP", prompt: true), (_, _) => StartRampTest());
         AddButton(actions, new ActionButton(ButtonIcons.Close, "Zavřít") { IsCancel = true }, (_, _) => Close());
         DockPanel.SetDock(footer, Dock.Bottom);
         layout.Children.Add(footer);
@@ -131,6 +133,15 @@ internal sealed class ErgSetupWindow : SuitoDialog
         var workout = workouts.SelectedIndex < ErgWorkout.Presets.Count
             ? ErgWorkout.Presets[workouts.SelectedIndex] : new ErgWorkout("Vlastní trénink", settings.CustomIntervals);
         Selection = (workout, settings.Ftp);
+        DialogResult = true;
+    }
+
+    void StartRampTest()
+    {
+        string explanation = UiText.Get("Po pětiminutovém rozjetí začne test kolem 80 W a každou minutu přidá 20 W. Až výkon neudržíš, přestaň šlapat. Test se ukončí automaticky. Výsledek si můžeš potvrdit nebo ponechat dosavadní FTP. Spustit test?");
+        if (MessageBox.Show(this, explanation, UiText.Get("Test FTP"), MessageBoxButton.YesNo,
+            MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        RampTestRequested = true;
         DialogResult = true;
     }
 

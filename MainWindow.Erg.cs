@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using Windows.Devices.Bluetooth;
 using Windows.Devices.Bluetooth.GenericAttributeProfile;
@@ -22,7 +23,10 @@ public partial class MainWindow
         }
 
         var setup = new ErgSetupWindow(ErgPreferences.Load()) { Owner = this };
-        if (setup.ShowDialog() != true || setup.Selection is not { } choice) return;
+        if (setup.ShowDialog() != true) return;
+        bool rampTest = setup.RampTestRequested;
+        if (!rampTest && setup.Selection == null) return;
+        var choice = setup.Selection.GetValueOrDefault();
         if (!TrainerIsConnected && trainerConnection == null) OpenTrainer(sender, e);
         if (!TrainerIsConnected && trainerConnection == null) return;
 
@@ -50,7 +54,8 @@ public partial class MainWindow
                 throw new InvalidOperationException(UiText.Get("Trenažér není připojen."));
             overlay.ShowPreparingErg();
             var range = await ReadErgPowerRange(ftms, cancellation.Token);
-            plan = BuildErgPlan(choice.Workout, choice.Ftp, range);
+            plan = rampTest ? FtpRampTest.BuildPlan(range)
+                : BuildErgPlan(choice.Workout, choice.Ftp, range);
             await WaitForRideCountdown(overlay, sequence, cancellation.Token, erg: true);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
@@ -75,14 +80,14 @@ public partial class MainWindow
         if (failure != null) ShowRideStartIssue(failure);
         if (plan == null || cancellation.IsCancellationRequested || !IsVisible || control is not { } trainerControl) return;
 
-        string name = UiText.Get(choice.Workout.Name);
+        string name = UiText.Get(rampTest ? "Test FTP" : choice.Workout.Name);
         var live = new ErgLiveWindow(name, plan) { Owner = this };
         ergRunning = true;
         RoutedEventHandler? loaded = null;
         loaded = async (_, _) =>
         {
             live.Loaded -= loaded;
-            await RunErgWorkout(live, trainerControl, name, plan);
+            await RunErgWorkout(live, trainerControl, name, plan, rampTest ? new FtpRampTest() : null);
         };
         live.Loaded += loaded;
         try { live.ShowDialog(); }
@@ -122,7 +127,7 @@ public partial class MainWindow
         return plan;
     }
 
-    async Task RunErgWorkout(ErgLiveWindow live, GattCharacteristic trainerControl, string name, ErgBlock[] plan)
+    async Task RunErgWorkout(ErgLiveWindow live, GattCharacteristic trainerControl, string name, ErgBlock[] plan, FtpRampTest? rampTest)
     {
         using var cancellation = new CancellationTokenSource();
         var token = cancellation.Token;
@@ -135,6 +140,9 @@ public partial class MainWindow
         double lastMoving = 0;
         double priorBlocks = 0;
         bool attemptedStart = false;
+        bool reachedLimit = false;
+        bool canReportFtp = false;
+        DateTime rampStarted = DateTime.MaxValue;
         string result = "Přerušeno";
         string text = "";
         try
@@ -144,7 +152,7 @@ public partial class MainWindow
             attemptedStart = true;
             await SendErgCommand([7]);
             token.ThrowIfCancellationRequested();
-            for (int index = 0; index < plan.Length; index++)
+            for (int index = 0; index < plan.Length && !reachedLimit; index++)
             {
                 EnsureConnection();
                 var block = plan[index];
@@ -158,6 +166,7 @@ public partial class MainWindow
                     live.SetStatus(UiText.Get("Jízda zahájena."));
                 }
                 var interval = Stopwatch.StartNew();
+                if (rampTest != null && index == 1) rampStarted = DateTime.UtcNow;
                 intervals.Add(new(block.Seconds, block.Watts, index == 0 ? 0 : workout.ElapsedSeconds, coveredMeters));
                 PlayCountdownSound(true);
                 int lastTickSecond = 0;
@@ -170,10 +179,17 @@ public partial class MainWindow
                     double? actual = now - powerReceived <= ErgTelemetryTimeout ? currentPower : null;
                     double? speed = now - lastData <= ErgTelemetryTimeout ? trainerSpeed : null;
                     double? cadence = ReadCadence(now, ErgTelemetryTimeout).Rpm;
+                    if (rampTest?.ObservePedaling(now, powerReceived, currentPower, cadenceReceived, currentCadence) == true)
+                    {
+                        reachedLimit = true;
+                        break;
+                    }
                     if ((actual > 0 || cadence > 0) && speed > 0)
                         lastMoving = Math.Max(lastMoving, seconds - Math.Max(0, (now - lastData).TotalSeconds));
                     if (seconds - lastMoving >= ErgTelemetryTimeout.TotalSeconds)
                         throw new InvalidOperationException(UiText.Get("Trénink zastaven po pěti sekundách bez šlapání nebo čerstvých údajů."));
+                    if (rampTest != null && powerReceived >= rampStarted && HasFreshRampTelemetry(now) && actual is double rampWatts)
+                        rampTest.AddPower((powerReceived - rampStarted).TotalSeconds, rampWatts);
 
                     double elapsed = interval.Elapsed.TotalSeconds;
                     double left = Math.Max(0, block.Seconds - elapsed);
@@ -196,18 +212,21 @@ public partial class MainWindow
                     }
                     live.ShowProgress(index, plan, left, plannedElapsed, actual, cadence, CurrentHeartRate,
                         sramFrontGear, sramRearGear, sample);
-                    if (left <= 0) break;
+                    if (left <= 0 && rampTest?.StopPending != true) break;
                     await Task.Delay(100, token);
                 }
                 priorBlocks += block.Seconds;
             }
             result = "Dokončeno";
-            text = UiText.Get("Trénink dokončen.");
+            canReportFtp = rampTest != null && !live.CloseAfterStop && (reachedLimit || HasFreshRampTelemetry(DateTime.UtcNow));
+            text = UiText.Get(reachedLimit ? "Test FTP ukončen po zastavení šlapání."
+                : rampTest == null ? "Trénink dokončen." : "Test FTP dokončen.");
             PlaySound(rideFinish);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
             result = "Ukončeno";
+            canReportFtp = rampTest != null && !live.CloseAfterStop && HasFreshRampTelemetry(DateTime.UtcNow);
             text = UiText.Get("Jízda zastavena.");
         }
         catch (Exception ex)
@@ -234,6 +253,8 @@ public partial class MainWindow
                 }
             }
             live.StopRequested -= cancellation.Cancel;
+            if (rampTest != null && !live.CloseAfterStop)
+                text += " " + (canReportFtp ? OfferFtpResult(live, rampTest) : UiText.Get("Test nemá dostatek spolehlivých dat pro odhad FTP."));
             Status.Text = text;
             live.Finish(text);
         }
@@ -242,6 +263,31 @@ public partial class MainWindow
         {
             if (!TrainerIsConnected || !ReferenceEquals(control, trainerControl))
                 throw new InvalidOperationException(UiText.Get("Trenažér není připojen."));
+        }
+    }
+
+    bool HasFreshRampTelemetry(DateTime now) =>
+        FtpRampTest.IsFresh(now, lastData) && FtpRampTest.IsFresh(now, powerReceived);
+
+    static string OfferFtpResult(ErgLiveWindow live, FtpRampTest rampTest)
+    {
+        if (rampTest.EstimatedFtp is not (>= 1 and <= 1000))
+            return UiText.Get("Test nemá dostatek spolehlivých dat pro odhad FTP.");
+
+        int estimate = rampTest.EstimatedFtp.Value;
+        var settings = ErgPreferences.Load();
+        string result = UiText.Format($"Odhad FTP: {estimate} W. Nejlepší minuta: {rampTest.BestMinuteWatts:F0} W.");
+        string prompt = result + Environment.NewLine + UiText.Format($"Použít místo dosavadních {settings.Ftp} W?");
+        if (MessageBox.Show(live, prompt, UiText.Get("Test FTP"), MessageBoxButton.YesNo,
+            MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return result;
+        try
+        {
+            (settings with { Ftp = estimate }).Save();
+            return result + " " + UiText.Get("Nastavení uloženo.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return result + " " + UiText.Get("Nastavení ERG se nepodařilo uložit.");
         }
     }
 

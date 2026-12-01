@@ -481,5 +481,12 @@
   "Trenažér neposkytl podporovaný rozsah výkonu pro ERG.": "Trenażer nie podał zakresu mocy ERG.",
   "Interval {0} požaduje {1} W. Trenažér podporuje {2} až {3} W.": "Interwał {0} wymaga {1} W. Trenażer obsługuje od {2} do {3} W.",
   "Trénink zastaven po pěti sekundách bez šlapání nebo čerstvých údajů.": "Trening zatrzymano po pięciu sekundach bez pedałowania lub świeżych danych.",
-  "Trénink dokončen.": "Trening ukończony."
+  "Trénink dokončen.": "Trening ukończony.",
+  "Test FTP": "Test FTP",
+  "Po pětiminutovém rozjetí začne test kolem 80 W a každou minutu přidá 20 W. Až výkon neudržíš, přestaň šlapat. Test se ukončí automaticky. Výsledek si můžeš potvrdit nebo ponechat dosavadní FTP. Spustit test?": "Po pięciu minutach rozgrzewki test zaczyna się przy około 80 W i co minutę dodaje 20 W. Gdy nie możesz utrzymać mocy, przestań pedałować. Test zakończy się automatycznie. Możesz zastosować wynik albo zachować obecne FTP. Rozpocząć test?",
+  "Test FTP ukončen po zastavení šlapání.": "Test FTP zakończony po zaprzestaniu pedałowania.",
+  "Test FTP dokončen.": "Test FTP zakończony.",
+  "Test nemá dostatek spolehlivých dat pro odhad FTP.": "Test nie zebrał wystarczających danych do oszacowania FTP.",
+  "Odhad FTP: {0} W. Nejlepší minuta: {1:F0} W.": "Szacowane FTP: {0} W. Najlepsza minuta: {1:F0} W.",
+  "Použít místo dosavadních {0} W?": "Zastąpić bieżącą wartość {0} W?"
 }
