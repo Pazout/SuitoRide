@@ -25,7 +25,7 @@ internal sealed class ErgSetupWindow : SuitoDialog
     public (ErgWorkout Workout, int Ftp)? Selection { get; private set; }
     public bool RampTestRequested { get; private set; }
 
-    public ErgSetupWindow(ErgPreferences preferences)
+    public ErgSetupWindow(ErgPreferences preferences, RideHistoryStore historyStore)
     {
         Title = UiText.Get("Intervalový trénink ERG");
         Width = 670;
@@ -67,6 +67,8 @@ internal sealed class ErgSetupWindow : SuitoDialog
         AddButton(actions, new ActionButton(ButtonIcons.Save, "Uložit nastavení"), (_, _) => Save());
         AddButton(actions, new ActionButton(ButtonIcons.Play, "Spustit trénink"), (_, _) => Start());
         AddButton(actions, new ActionButton(ButtonIcons.Fit, "Test FTP", prompt: true), (_, _) => StartRampTest());
+        AddButton(actions, new ActionButton(ButtonIcons.History, "Historie FTP", prompt: true),
+            (_, _) => new FtpHistoryWindow(historyStore) { Owner = this }.ShowDialog());
         AddButton(actions, new ActionButton(ButtonIcons.Close, "Zavřít") { IsCancel = true }, (_, _) => Close());
         DockPanel.SetDock(footer, Dock.Bottom);
         layout.Children.Add(footer);

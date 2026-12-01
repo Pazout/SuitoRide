@@ -488,5 +488,11 @@
   "Test FTP dokončen.": "Test FTP zakończony.",
   "Test nemá dostatek spolehlivých dat pro odhad FTP.": "Test nie zebrał wystarczających danych do oszacowania FTP.",
   "Odhad FTP: {0} W. Nejlepší minuta: {1:F0} W.": "Szacowane FTP: {0} W. Najlepsza minuta: {1:F0} W.",
-  "Použít místo dosavadních {0} W?": "Zastąpić bieżącą wartość {0} W?"
+  "Použít místo dosavadních {0} W?": "Zastąpić bieżącą wartość {0} W?",
+  "Historie FTP": "Historia FTP",
+  "Zatím nemáš uložený žádný výsledek testu FTP.": "Nie ma jeszcze zapisanych wyników testu FTP.",
+  "Vývoj FTP v čase": "Zmiany FTP w czasie",
+  "Datum testu": "Data testu",
+  "Odhad FTP (W)": "Szacowane FTP (W)",
+  "Nejlepší minuta (W)": "Najlepsza minuta (W)"
 }

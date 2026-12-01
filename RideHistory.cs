@@ -9,11 +9,13 @@ public sealed record RidePosition(double Latitude, double Longitude, double Alti
 public sealed record RideSample(double ElapsedSeconds, double DistanceMeters, double? SpeedKmh,
     double? CadenceRpm, double? PowerWatts, int? HeartRateBpm = null, RidePosition? Position = null);
 
+public sealed record FtpTestMeasurement(int EstimatedWatts, double BestMinuteWatts);
+
 public sealed record RideRecord(
     Guid Id, DateTimeOffset StartedAt, string RouteName, string Result,
     double DurationSeconds, double DistanceMeters, double? AveragePowerWatts, IReadOnlyList<RideSample>? Samples = null,
     string? RoutePath = null, RidePosition? StartPosition = null, RidePosition? EndPosition = null, bool IndoorWorkout = false,
-    IReadOnlyList<RideInterval>? Intervals = null)
+    IReadOnlyList<RideInterval>? Intervals = null, FtpTestMeasurement? Ftp = null)
 {
     public string DateDisplay => StartedAt.ToLocalTime().ToString("g");
     [System.Text.Json.Serialization.JsonIgnore]

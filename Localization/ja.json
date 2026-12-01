@@ -488,5 +488,11 @@
   "Test FTP dokončen.": "FTPテストが完了しました。",
   "Test nemá dostatek spolehlivých dat pro odhad FTP.": "FTPの推定に必要な信頼できるデータが不足しています。",
   "Odhad FTP: {0} W. Nejlepší minuta: {1:F0} W.": "推定FTP: {0} W。ベスト1分: {1:F0} W。",
-  "Použít místo dosavadních {0} W?": "現在の{0} Wを置き換えますか？"
+  "Použít místo dosavadních {0} W?": "現在の{0} Wを置き換えますか？",
+  "Historie FTP": "FTP履歴",
+  "Zatím nemáš uložený žádný výsledek testu FTP.": "保存済みのFTPテスト結果はありません。",
+  "Vývoj FTP v čase": "FTPの推移",
+  "Datum testu": "テスト日",
+  "Odhad FTP (W)": "推定FTP（W）",
+  "Nejlepší minuta (W)": "ベスト1分（W）"
 }
