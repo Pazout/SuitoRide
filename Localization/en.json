@@ -507,5 +507,14 @@
   "Odesílá se": "Uploading",
   "Výsledek neznámý": "Outcome unknown",
   "Neodesláno": "Not uploaded",
-  "Aktivitu na Stravě se nepodařilo otevřít.": "Could not open the activity on Strava."
+  "Aktivitu na Stravě se nepodařilo otevřít.": "Could not open the activity on Strava.",
+  "Přiřadit aktivitu na Stravě": "Link existing Strava activity",
+  "Odkaz na aktivitu nebo její ID": "Activity URL or ID",
+  "Například https://www.strava.com/activities/123456789": "For example https://www.strava.com/activities/123456789",
+  "Uložit odkaz": "Save link",
+  "Odebrat odkaz": "Remove link",
+  "Odkaz na aktivitu je uložený.": "The activity link is saved.",
+  "Odkaz na aktivitu byl odebrán.": "The activity link was removed.",
+  "Odkaz na aktivitu se nepodařilo uložit.": "Could not save the activity link.",
+  "Ručně přiřazeno": "Linked manually"
 }

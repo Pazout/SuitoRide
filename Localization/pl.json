@@ -507,5 +507,14 @@
   "Odesílá se": "Przesyłanie",
   "Výsledek neznámý": "Wynik nieznany",
   "Neodesláno": "Nie przesłano",
-  "Aktivitu na Stravě se nepodařilo otevřít.": "Nie udało się otworzyć aktywności w Stravie."
+  "Aktivitu na Stravě se nepodařilo otevřít.": "Nie udało się otworzyć aktywności w Stravie.",
+  "Přiřadit aktivitu na Stravě": "Powiąż aktywność ze Stravy",
+  "Odkaz na aktivitu nebo její ID": "Adres lub identyfikator aktywności",
+  "Například https://www.strava.com/activities/123456789": "Na przykład https://www.strava.com/activities/123456789",
+  "Uložit odkaz": "Zapisz link",
+  "Odebrat odkaz": "Usuń link",
+  "Odkaz na aktivitu je uložený.": "Link do aktywności jest zapisany.",
+  "Odkaz na aktivitu byl odebrán.": "Link do aktywności został usunięty.",
+  "Odkaz na aktivitu se nepodařilo uložit.": "Nie udało się zapisać linku do aktywności.",
+  "Ručně přiřazeno": "Powiązano ręcznie"
 }

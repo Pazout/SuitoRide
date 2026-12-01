@@ -18,7 +18,7 @@ internal sealed class HistoryWindow : SuitoDialog
     readonly DataGrid grid;
     readonly Dictionary<Guid, HistoryRow> rows = new();
     readonly TextBlock summary,status;
-    readonly Button send,connect,forget,export,routePhotos;
+    readonly Button send,connect,forget,export,routePhotos,linkActivity;
     public HistoryWindow(RideHistoryStore store, StravaService strava)
     {
         this.store=store;
@@ -34,7 +34,9 @@ internal sealed class HistoryWindow : SuitoDialog
         export=new ActionButton(ButtonIcons.Save, "Uložit trénink", prompt: true){ Padding=new Thickness(9,5,9,5),Margin=new Thickness(0,0,8,5)};
         routePhotos=new ActionButton(ButtonIcons.Panorama, "Fotky z trasy", prompt: true){ Padding=new Thickness(9,5,9,5),Margin=new Thickness(0,0,8,5)};
         forget=new ActionButton(ButtonIcons.Disconnect, "Odebrat uložené spojení", prompt: true){ Padding=new Thickness(9,5,9,5),Margin=new Thickness(0,0,8,5)};
-        actions.Children.Add(connect);actions.Children.Add(send);actions.Children.Add(export);actions.Children.Add(routePhotos);actions.Children.Add(forget);
+        linkActivity = new ActionButton(ButtonIcons.External, "Přiřadit aktivitu na Stravě", prompt: true)
+        { Padding = new Thickness(9, 5, 9, 5), Margin = new Thickness(0, 0, 8, 5) };
+        actions.Children.Add(connect);actions.Children.Add(send);actions.Children.Add(linkActivity);actions.Children.Add(export);actions.Children.Add(routePhotos);actions.Children.Add(forget);
         DockPanel.SetDock(actions,Dock.Top);panel.Children.Add(actions);
         status=new TextBlock{TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,8)};
         autoUpload = new CheckBox
@@ -76,6 +78,7 @@ internal sealed class HistoryWindow : SuitoDialog
             try{await strava.ForgetAsync();RefreshStatus();}catch(Exception ex){status.Text=UiText.Get("Spojení nelze odebrat: ")+ex.Message;}
             finally { SetActionsEnabled(true); }
         };
+        linkActivity.Click += LinkActivity;
         send.Click+=SendRide;export.Click+=ExportRide;routePhotos.Click+=OpenRoutePhotos;
         RefreshStatus();
         strava.UploadStatusChanged += OnUploadStatusChanged;
@@ -144,7 +147,7 @@ internal sealed class HistoryWindow : SuitoDialog
 
     void SetActionsEnabled(bool enabled)
     {
-        send.IsEnabled=connect.IsEnabled=forget.IsEnabled=export.IsEnabled=routePhotos.IsEnabled=enabled;
+        send.IsEnabled=connect.IsEnabled=forget.IsEnabled=export.IsEnabled=routePhotos.IsEnabled=linkActivity.IsEnabled=enabled;
         autoUpload.IsEnabled = enabled && strava.IsConnected;
     }
     void ExportRide(object s,RoutedEventArgs e)
@@ -199,10 +202,34 @@ internal sealed class HistoryWindow : SuitoDialog
         }
     }
 
+    async void LinkActivity(object sender, RoutedEventArgs e)
+    {
+        if (grid.SelectedItem is not HistoryRow row)
+        {
+            status.Text = UiText.Get("Nejprve vyber jízdu.");
+            return;
+        }
+
+        try
+        {
+            var dialog = new StravaActivityLinkWindow(row.Ride, strava.GetActivityLink(row.Ride.Id)) { Owner = this };
+            if (dialog.ShowDialog() != true) return;
+            SetActionsEnabled(false);
+            await strava.SetActivityLinkAsync(row.Ride.Id, dialog.ActivityId);
+            status.Text = UiText.Get(dialog.ActivityId != null ? "Odkaz na aktivitu je uložený." : "Odkaz na aktivitu byl odebrán.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            status.Text = UiText.Get("Odkaz na aktivitu se nepodařilo uložit.") + " " + ex.Message;
+        }
+        finally { SetActionsEnabled(true); }
+    }
+
     async void SendRide(object s,RoutedEventArgs e)
     {
-        if(grid.SelectedItem is not HistoryRow { Ride: var ride }){status.Text=UiText.Get("Nejprve vyber jízdu.");return;}
-        await SendRideAsync(ride);
+        if (grid.SelectedItem is not HistoryRow row) { status.Text = UiText.Get("Nejprve vyber jízdu."); return; }
+        if (row.Strava.ActivityId is not null) { status.Text = UiText.Get("Odkaz na aktivitu je uložený."); return; }
+        await SendRideAsync(row.Ride);
     }
 
     async Task SendRideAsync(RideRecord ride)
@@ -229,6 +256,7 @@ internal sealed class HistoryWindow : SuitoDialog
         {
             var next = status.State switch
             {
+                StravaUploadState.Linked => new StravaCell("Ručně přiřazeno", "Otevřít na Stravě", ButtonIcons.External, ActivityId: status.ActivityId),
                 StravaUploadState.Sent => new StravaCell("Odesláno", "Otevřít na Stravě", ButtonIcons.External, ActivityId: status.ActivityId),
                 StravaUploadState.Failed => new StravaCell("Odeslání selhalo", "Zkusit znovu", ButtonIcons.Refresh, Prompt: true),
                 StravaUploadState.Pending => new StravaCell("Čeká na zpracování", "Ověřit stav", ButtonIcons.Search, Prompt: true),

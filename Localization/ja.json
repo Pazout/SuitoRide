@@ -507,5 +507,14 @@
   "Odesílá se": "アップロード中",
   "Výsledek neznámý": "結果不明",
   "Neodesláno": "未アップロード",
-  "Aktivitu na Stravě se nepodařilo otevřít.": "Stravaでアクティビティを開けませんでした。"
+  "Aktivitu na Stravě se nepodařilo otevřít.": "Stravaでアクティビティを開けませんでした。",
+  "Přiřadit aktivitu na Stravě": "Stravaのアクティビティを関連付ける",
+  "Odkaz na aktivitu nebo její ID": "アクティビティのURLまたはID",
+  "Například https://www.strava.com/activities/123456789": "例 https://www.strava.com/activities/123456789",
+  "Uložit odkaz": "リンクを保存",
+  "Odebrat odkaz": "リンクを削除",
+  "Odkaz na aktivitu je uložený.": "アクティビティのリンクを保存しました。",
+  "Odkaz na aktivitu byl odebrán.": "アクティビティのリンクを削除しました。",
+  "Odkaz na aktivitu se nepodařilo uložit.": "アクティビティのリンクを保存できませんでした。",
+  "Ručně přiřazeno": "手動で関連付け済み"
 }

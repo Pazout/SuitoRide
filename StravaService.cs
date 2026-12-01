@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Http;
@@ -14,7 +15,7 @@ namespace SuitoRide;
 internal sealed record StravaCredentials(string ClientId,string ClientSecret,string AccessToken,string RefreshToken,long ExpiresAt,long AthleteId);
 internal sealed record StravaReceipt(string State,long? UploadId=null,long? ActivityId=null);
 
-internal enum StravaUploadState { Disconnected, NotSent, Sending, Pending, Failed, Unknown, Sent }
+internal enum StravaUploadState { Disconnected, NotSent, Sending, Pending, Failed, Unknown, Sent, Linked }
 
 internal sealed record StravaUploadStatus(StravaUploadState State, long? ActivityId = null);
 
@@ -177,11 +178,49 @@ internal sealed class StravaService
         return File.Exists(path)?JsonSerializer.Deserialize<StravaReceipt>(File.ReadAllText(path),JsonOptions):null;
     }
     void SetReceipt(long athlete,Guid ride,StravaReceipt receipt)=>WriteAtomic(ReceiptPath(athlete,ride),JsonSerializer.SerializeToUtf8Bytes(receipt));
-    public StravaUploadStatus GetUploadStatus(long? athlete, Guid ride)
+    string ActivityLinkPath(Guid ride) => Path.Combine(folder, $"link-{ride:N}.txt");
+
+    public long? GetActivityLink(Guid ride)
     {
-        if (athlete is not long id) return new(StravaUploadState.Disconnected);
+        var path = ActivityLinkPath(ride);
+        return File.Exists(path) && TryParseActivityId(File.ReadAllText(path), out long id) ? id : null;
+    }
+
+    public async Task SetActivityLinkAsync(Guid ride, long? activity)
+    {
+        if (activity is <= 0) throw new ArgumentOutOfRangeException(nameof(activity));
+        await operation.WaitAsync();
         try
         {
+            var path = ActivityLinkPath(ride);
+            if (activity is long id)
+                WriteAtomic(path, Encoding.UTF8.GetBytes(id.ToString(CultureInfo.InvariantCulture)));
+            else
+                File.Delete(path);
+            UploadStatusChanged?.Invoke(ride);
+        }
+        finally { operation.Release(); }
+    }
+
+    internal static bool TryParseActivityId(string text, out long activity)
+    {
+        text = text.Trim();
+        const string prefix = "/activities/";
+        if (Uri.TryCreate(text, UriKind.Absolute, out var uri) &&
+            uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort && uri.UserInfo.Length == 0 &&
+            uri.Host is ("strava.com" or "www.strava.com") &&
+            uri.AbsolutePath.StartsWith(prefix, StringComparison.Ordinal))
+            text = uri.AbsolutePath[prefix.Length..].TrimEnd('/');
+
+        return long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out activity) && activity > 0;
+    }
+
+    public StravaUploadStatus GetUploadStatus(long? athlete, Guid ride)
+    {
+        try
+        {
+            if (GetActivityLink(ride) is long linked) return new(StravaUploadState.Linked, linked);
+            if (athlete is not long id) return new(StravaUploadState.Disconnected);
             var receipt = GetReceipt(id, ride);
             if (receipt?.ActivityId is > 0) return new(StravaUploadState.Sent, receipt.ActivityId);
             if (activeUpload is { } active && active.Item1 == id && active.Item2 == ride)
@@ -204,7 +243,12 @@ internal sealed class StravaService
     public async Task<long> SendAsync(RideRecord ride, string name, string? description, CancellationToken token)
     {
         await operation.WaitAsync(token);
-        try { return (await UploadAsync(ride, name, description, LoadCredentials(), token))!.Value; }
+        try
+        {
+            if (GetActivityLink(ride.Id) != null)
+                throw new InvalidOperationException(UiText.Get("Odkaz na aktivitu je uložený."));
+            return (await UploadAsync(ride, name, description, LoadCredentials(), token))!.Value;
+        }
         finally { operation.Release(); }
     }
 
@@ -214,7 +258,8 @@ internal sealed class StravaService
         await operation.WaitAsync(token);
         try
         {
-            if (AutoUploadAthlete() is not long athlete || TryReadAthlete() != athlete) return null;
+            if (AutoUploadAthlete() is not long athlete || TryReadAthlete() != athlete || GetActivityLink(ride.Id) != null)
+                return null;
             var auth = LoadCredentials();
             var details = StravaActivityDetails.FromRide(ride);
             return await UploadAsync(ride, details.Name, details.Description, auth, token, automatic: true);
