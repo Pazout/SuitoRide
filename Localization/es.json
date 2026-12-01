@@ -497,5 +497,15 @@
   "Nejlepší minuta (W)": "Mejor minuto (W)",
   "Dokončil jsi poslední stupeň rampy. Pokud jsi mohl pokračovat, odhad FTP může být nízký.": "Has completado el último escalón de la rampa. Si podías seguir, es posible que el FTP estimado sea bajo.",
   "Po dokončení automaticky odeslat na Stravu": "Subir automáticamente a Strava al terminar",
-  "Volbu automatického odesílání se nepodařilo uložit.": "No se pudo guardar el ajuste de subida automática."
+  "Volbu automatického odesílání se nepodařilo uložit.": "No se pudo guardar el ajuste de subida automática.",
+  "Odesláno": "Enviado",
+  "Otevřít na Stravě": "Abrir en Strava",
+  "Odeslání selhalo": "Error de envío",
+  "Zkusit znovu": "Volver a intentar",
+  "Čeká na zpracování": "Pendiente de procesamiento",
+  "Ověřit stav": "Consultar estado",
+  "Odesílá se": "Enviando",
+  "Výsledek neznámý": "Resultado desconocido",
+  "Neodesláno": "No enviado",
+  "Aktivitu na Stravě se nepodařilo otevřít.": "No se pudo abrir la actividad en Strava."
 }

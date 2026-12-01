@@ -1,7 +1,12 @@
 using Microsoft.Win32;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Media;
 
 namespace SuitoRide;
 
@@ -11,13 +16,14 @@ internal sealed class HistoryWindow : SuitoDialog
     readonly StravaService strava;
     readonly CheckBox autoUpload;
     readonly DataGrid grid;
+    readonly Dictionary<Guid, HistoryRow> rows = new();
     readonly TextBlock summary,status;
     readonly Button send,connect,forget,export,routePhotos;
     public HistoryWindow(RideHistoryStore store, StravaService strava)
     {
         this.store=store;
         this.strava=strava;
-        Title=UiText.Get("Historie tréninků");Width=1000;Height=550;MinWidth=650;MinHeight=350;
+        Title=UiText.Get("Historie tréninků");Width=1170;Height=550;MinWidth=650;MinHeight=350;
         WindowStartupLocation=WindowStartupLocation.CenterOwner;
         var panel=new DockPanel{Margin=new Thickness(16)};
         summary=new TextBlock{Margin=new Thickness(0,0,0,8),TextWrapping=TextWrapping.Wrap};
@@ -50,12 +56,15 @@ internal sealed class HistoryWindow : SuitoDialog
         grid=new DataGrid{AutoGenerateColumns=false,IsReadOnly=true,CanUserAddRows=false,
             HeadersVisibility=DataGridHeadersVisibility.Column,SelectionUnit=DataGridSelectionUnit.FullRow,SelectionMode=DataGridSelectionMode.Single};
         void Column(string name,string field,double width)=>grid.Columns.Add(new DataGridTextColumn
-            {Header=name,Binding=new System.Windows.Data.Binding(field),Width=width});
+            {Header=name,Binding=new Binding($"Ride.{field}"),Width=width});
         Column(UiText.Get("Datum"),"DateDisplay",135);Column(UiText.Get("Trasa"),"RouteName",180);Column(UiText.Get("Stav"),"ResultDisplay",110);
+        AddStravaColumn();
         Column(UiText.Get("Čas"),"DurationDisplay",90);Column(UiText.Get("Vzdálenost"),"DistanceDisplay",105);
         Column(UiText.Get("Prům. rychlost"),"AverageSpeedDisplay",120);Column(UiText.Get("Prům. výkon"),"PowerDisplay",100);
         try{
-            var(rides,invalid)=store.Load();grid.ItemsSource=rides;
+            var (rides, invalid) = store.Load();
+            foreach (var ride in rides) rows[ride.Id] = new HistoryRow(ride);
+            grid.ItemsSource = rows.Values.ToArray();
             summary.Text=rides.Count==0?UiText.Get("Zatím nemáš uložené žádné jízdy."):UiText.Format($"Uložené jízdy: {rides.Count} · celkem {rides.Sum(r=>r.DistanceMeters)/1000:F1} km");
             if(invalid>0)summary.Text+=UiText.Format($" Některé záznamy ({invalid}) se nepodařilo načíst.");
         }catch(Exception ex){summary.Text=UiText.Get("Historii se nepodařilo načíst: ")+ex.Message;}
@@ -69,12 +78,68 @@ internal sealed class HistoryWindow : SuitoDialog
         };
         send.Click+=SendRide;export.Click+=ExportRide;routePhotos.Click+=OpenRoutePhotos;
         RefreshStatus();
+        strava.UploadStatusChanged += OnUploadStatusChanged;
+        Closed += (_, _) => strava.UploadStatusChanged -= OnUploadStatusChanged;
     }
+
+    void AddStravaColumn()
+    {
+        var stack = new FrameworkElementFactory(typeof(StackPanel));
+        stack.SetValue(FrameworkElement.MarginProperty, new Thickness(4, 2, 4, 2));
+        stack.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        var label = new FrameworkElementFactory(typeof(TextBlock));
+        label.SetBinding(TextBlock.TextProperty, new Binding("Strava.Label"));
+        label.SetBinding(FrameworkElement.ToolTipProperty, new Binding("Strava.Tooltip"));
+        stack.AppendChild(label);
+
+        var action = new FrameworkElementFactory(typeof(ActionButton));
+        action.SetBinding(ContentControl.ContentProperty, new Binding("Strava.Action"));
+        action.SetBinding(ActionButton.IconProperty, new Binding("Strava.Icon"));
+        action.SetBinding(UIElement.VisibilityProperty, new Binding("Strava.ActionVisibility"));
+        action.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Left);
+        action.SetValue(Control.PaddingProperty, new Thickness(5, 2, 5, 2));
+        action.AddHandler(Button.ClickEvent, new RoutedEventHandler(StravaRowAction));
+        stack.AppendChild(action);
+        grid.Columns.Add(new DataGridTemplateColumn
+        {
+            Header = "Strava", Width = DataGridLength.SizeToCells, MinWidth = 155,
+            CellTemplate = new DataTemplate { VisualTree = stack }
+        });
+    }
+
+    void OnUploadStatusChanged(Guid rideId)
+    {
+        _ = Dispatcher.InvokeAsync(() =>
+        {
+            if (IsLoaded && rows.TryGetValue(rideId, out var row))
+                row.UpdateStrava(strava.GetUploadStatus(strava.TryReadAthlete(), rideId));
+        });
+    }
+
+    async void StravaRowAction(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ActionButton { DataContext: HistoryRow row }) return;
+        if (row.Strava.ActivityId is long activity)
+        {
+            string url = "https://www.strava.com/activities/" + activity.ToString(CultureInfo.InvariantCulture);
+            try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose(); }
+            catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+            { status.Text = UiText.Get("Aktivitu na Stravě se nepodařilo otevřít."); }
+            return;
+        }
+
+        if (!send.IsEnabled) return;
+        grid.SelectedItem = row;
+        await SendRideAsync(row.Ride);
+    }
+
     void RefreshStatus()
     {
         autoUpload.IsEnabled = strava.IsConnected;
         autoUpload.IsChecked = strava.AutoUploadEnabled;
         status.Text = UiText.Get(strava.IsConnected ? "Strava připojena." : "Strava nepřipojena.");
+        long? athlete = strava.TryReadAthlete();
+        foreach (var row in rows.Values) row.UpdateStrava(strava.GetUploadStatus(athlete, row.Ride.Id));
     }
 
     void SetActionsEnabled(bool enabled)
@@ -84,7 +149,7 @@ internal sealed class HistoryWindow : SuitoDialog
     }
     void ExportRide(object s,RoutedEventArgs e)
     {
-        if(grid.SelectedItem is not RideRecord ride){status.Text=UiText.Get("Nejprve vyber jízdu.");return;}
+        if(grid.SelectedItem is not HistoryRow { Ride: var ride }){status.Text=UiText.Get("Nejprve vyber jízdu.");return;}
         var dialog = new SaveFileDialog
         {
             Filter = UiText.Get("Trénink FIT (*.fit)|*.fit") + "|" + UiText.Get("Trénink TCX (*.tcx)|*.tcx"),
@@ -112,7 +177,7 @@ internal sealed class HistoryWindow : SuitoDialog
     }
     void OpenRoutePhotos(object sender, RoutedEventArgs e)
     {
-        if (grid.SelectedItem is not RideRecord ride)
+        if (grid.SelectedItem is not HistoryRow { Ride: var ride })
         {
             status.Text = UiText.Get("Nejprve vyber jízdu.");
             return;
@@ -136,7 +201,12 @@ internal sealed class HistoryWindow : SuitoDialog
 
     async void SendRide(object s,RoutedEventArgs e)
     {
-        if(grid.SelectedItem is not RideRecord ride){status.Text=UiText.Get("Nejprve vyber jízdu.");return;}
+        if(grid.SelectedItem is not HistoryRow { Ride: var ride }){status.Text=UiText.Get("Nejprve vyber jízdu.");return;}
+        await SendRideAsync(ride);
+    }
+
+    async Task SendRideAsync(RideRecord ride)
+    {
         if(!strava.IsConnected){status.Text=UiText.Get("Nejprve propoj účet Strava.");return;}
         var details = new RideUploadWindow(UiText.Get("Odeslat vybranou jízdu na Stravu"), ride) { Owner = this };
         if (details.ShowDialog() != true) return;
@@ -147,5 +217,39 @@ internal sealed class HistoryWindow : SuitoDialog
             status.Text=UiText.Format($"Jízda je na Stravě uložená (aktivita {id}).");
         }catch(Exception ex){status.Text=UiText.Get("Jízdu nelze odeslat: ")+ex.Message;}
         finally{SetActionsEnabled(true);}
+    }
+
+    sealed class HistoryRow(RideRecord ride) : INotifyPropertyChanged
+    {
+        public RideRecord Ride { get; } = ride;
+        public StravaCell Strava { get; private set; } = new("");
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        public void UpdateStrava(StravaUploadStatus status)
+        {
+            var next = status.State switch
+            {
+                StravaUploadState.Sent => new StravaCell("Odesláno", "Otevřít na Stravě", ButtonIcons.External, ActivityId: status.ActivityId),
+                StravaUploadState.Failed => new StravaCell("Odeslání selhalo", "Zkusit znovu", ButtonIcons.Refresh, Prompt: true),
+                StravaUploadState.Pending => new StravaCell("Čeká na zpracování", "Ověřit stav", ButtonIcons.Search, Prompt: true),
+                StravaUploadState.Sending => new StravaCell("Odesílá se"),
+                StravaUploadState.Unknown => new StravaCell("Výsledek neznámý",
+                    Hint: "Výsledek předchozího odeslání není známý. Nejdřív ověř aktivitu ve Stravě, aby nevznikla duplicita."),
+                StravaUploadState.Disconnected => new StravaCell("Strava nepřipojena."),
+                _ => new StravaCell("Neodesláno")
+            };
+            if (next == Strava) return;
+            Strava = next;
+            PropertyChanged?.Invoke(this, new(nameof(Strava)));
+        }
+    }
+
+    sealed record StravaCell(string State, string? ActionKey = null, Geometry? Icon = null, bool Prompt = false,
+        long? ActivityId = null, string? Hint = null)
+    {
+        public string Label => UiText.Get(State);
+        public string? Action => ActionKey == null ? null : UiText.ActionLabel(ActionKey, Prompt);
+        public Visibility ActionVisibility => ActionKey == null ? Visibility.Collapsed : Visibility.Visible;
+        public string? Tooltip => Hint == null ? null : UiText.Get(Hint);
     }
 }

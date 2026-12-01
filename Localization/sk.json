@@ -497,5 +497,15 @@
   "Nejlepší minuta (W)": "Najlepšia minúta (W)",
   "Dokončil jsi poslední stupeň rampy. Pokud jsi mohl pokračovat, odhad FTP může být nízký.": "Dokončil si posledný stupeň rampy. Ak si mohol pokračovať, odhad FTP môže byť nízky.",
   "Po dokončení automaticky odeslat na Stravu": "Po dokončení automaticky odoslať na Stravu",
-  "Volbu automatického odesílání se nepodařilo uložit.": "Voľbu automatického odosielania sa nepodarilo uložiť."
+  "Volbu automatického odesílání se nepodařilo uložit.": "Voľbu automatického odosielania sa nepodarilo uložiť.",
+  "Odesláno": "Odoslané",
+  "Otevřít na Stravě": "Otvoriť v Strave",
+  "Odeslání selhalo": "Odoslanie zlyhalo",
+  "Zkusit znovu": "Skúsiť znova",
+  "Čeká na zpracování": "Čaká na spracovanie",
+  "Ověřit stav": "Overiť stav",
+  "Odesílá se": "Odosiela sa",
+  "Výsledek neznámý": "Výsledok neznámy",
+  "Neodesláno": "Neodoslané",
+  "Aktivitu na Stravě se nepodařilo otevřít.": "Aktivitu v Strave sa nepodarilo otvoriť."
 }

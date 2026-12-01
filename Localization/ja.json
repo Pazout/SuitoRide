@@ -497,5 +497,15 @@
   "Nejlepší minuta (W)": "ベスト1分（W）",
   "Dokončil jsi poslední stupeň rampy. Pokud jsi mohl pokračovat, odhad FTP může být nízký.": "ランプの最終段階を完了しました。まだ続けられた場合、推定FTPは低めの可能性があります。",
   "Po dokončení automaticky odeslat na Stravu": "完了時にStravaへ自動アップロード",
-  "Volbu automatického odesílání se nepodařilo uložit.": "自動アップロード設定を保存できませんでした。"
+  "Volbu automatického odesílání se nepodařilo uložit.": "自動アップロード設定を保存できませんでした。",
+  "Odesláno": "アップロード済み",
+  "Otevřít na Stravě": "Stravaで開く",
+  "Odeslání selhalo": "アップロード失敗",
+  "Zkusit znovu": "再試行",
+  "Čeká na zpracování": "処理待ち",
+  "Ověřit stav": "状態を確認",
+  "Odesílá se": "アップロード中",
+  "Výsledek neznámý": "結果不明",
+  "Neodesláno": "未アップロード",
+  "Aktivitu na Stravě se nepodařilo otevřít.": "Stravaでアクティビティを開けませんでした。"
 }
