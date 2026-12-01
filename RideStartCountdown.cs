@@ -1,8 +1,10 @@
 namespace SuitoRide;
 
-internal sealed class RideStartCountdown
+internal sealed class RideStartCountdown(int speedThresholdKmh)
 {
     public const int SpeedThresholdKmh = 15;
+    public RideStartCountdown() : this(SpeedThresholdKmh) { }
+
     const int DurationSeconds = 5;
     TimeSpan? startedAt;
     bool stoppedBetweenUpdates;
@@ -23,7 +25,7 @@ internal sealed class RideStartCountdown
             return null;
         }
 
-        if (!startedAt.HasValue && speed > SpeedThresholdKmh)
+        if (!startedAt.HasValue && speed > speedThresholdKmh)
             startedAt = elapsed;
 
         return startedAt is TimeSpan start

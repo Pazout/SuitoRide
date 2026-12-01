@@ -53,38 +53,7 @@ public partial class MainWindow
             overlay.Show();
             if (IsVisible) PlaceOnOwnerMonitor(overlay, this);
 
-            var clock = Stopwatch.StartNew();
-            int? previous = null;
-            bool interrupted = false;
-            while (true)
-            {
-                cancellation.Token.ThrowIfCancellationRequested();
-                if (trainerConnection != null)
-                {
-                    overlay.ShowConnecting();
-                    await Task.Delay(100, cancellation.Token);
-                    continue;
-                }
-                if (!TrainerIsConnected)
-                    throw new InvalidOperationException(UiText.Get("Trenažér není připojen."));
-
-                var now = DateTime.UtcNow;
-                double? liveSpeed = now - lastData <= StartTelemetryTimeout ? trainerSpeed : null;
-                double? liveCadence = ReadCadence(now, StartTelemetryTimeout).Rpm;
-                int? remaining = sequence.Update(clock.Elapsed, liveSpeed, liveCadence);
-                if (remaining == 0) break;
-
-                if (remaining != previous)
-                {
-                    interrupted = !remaining.HasValue;
-                    if (remaining is >= 1 and <= 3) PlayCountdownSound(false);
-                    previous = remaining;
-                }
-                overlay.UpdateStart(remaining, liveSpeed, liveCadence, interrupted);
-                await Task.Delay(100, cancellation.Token);
-            }
-
-            overlay.ShowStarting();
+            await WaitForRideCountdown(overlay, sequence, cancellation.Token);
             await Command([7]);
             if (cancellation.IsCancellationRequested)
             {
@@ -113,6 +82,44 @@ public partial class MainWindow
             if (!riding) StopButton.Visibility = Visibility.Collapsed;
         }
         if (failure != null) ShowRideStartIssue(failure);
+    }
+
+    async Task WaitForRideCountdown(CountdownWindow overlay, RideStartCountdown sequence, CancellationToken token, bool erg = false)
+    {
+        var clock = Stopwatch.StartNew();
+        int? previous = null;
+        bool interrupted = false;
+        while (true)
+        {
+            token.ThrowIfCancellationRequested();
+            if (trainerConnection != null)
+            {
+                overlay.ShowConnecting();
+                await Task.Delay(100, token);
+                continue;
+            }
+            if (!TrainerIsConnected)
+                throw new InvalidOperationException(UiText.Get("Trenažér není připojen."));
+
+            var now = DateTime.UtcNow;
+            double? liveSpeed = now - lastData <= StartTelemetryTimeout ? trainerSpeed : null;
+            double? liveCadence = ReadCadence(now, StartTelemetryTimeout).Rpm;
+            int? remaining = sequence.Update(clock.Elapsed, liveSpeed, liveCadence);
+            if (remaining == 0)
+            {
+                overlay.ShowStarting();
+                return;
+            }
+
+            if (remaining != previous)
+            {
+                interrupted = !remaining.HasValue;
+                if (remaining is >= 1 and <= 3) PlayCountdownSound(false);
+                previous = remaining;
+            }
+            overlay.UpdateStart(remaining, liveSpeed, liveCadence, interrupted, erg);
+            await Task.Delay(100, token);
+        }
     }
 
     void ShowRideStartIssue(string message)

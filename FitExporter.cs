@@ -1,12 +1,13 @@
 using System.IO;
+using System.Text;
 
 namespace SuitoRide;
 
 internal static class FitExporter
 {
-    const byte Enum = 0x00, UInt8 = 0x02, SInt32 = 0x85, UInt16 = 0x84, UInt32 = 0x86;
+    const byte Enum = 0x00, UInt8 = 0x02, String = 0x07, SInt32 = 0x85, UInt16 = 0x84, UInt32 = 0x86;
     const byte Timestamp = 253, MessageIndex = 254;
-    const int Cycling = 2, VirtualActivity = 58;
+    const int Cycling = 2, IndoorCycling = 6, VirtualActivity = 58;
     const int Timer = 0, Start = 0, Stop = 1, StopAll = 4;
     const int SessionEvent = 8, LapEvent = 9, ActivityEvent = 26;
     static readonly DateTimeOffset Epoch = new(1989, 12, 31, 0, 0, 0, TimeSpan.Zero);
@@ -21,6 +22,12 @@ internal static class FitExporter
     static readonly Layout Lap = new(4, 19, (MessageIndex, UInt16), (Timestamp, UInt32),
         (0, Enum), (1, Enum), (2, UInt32), (7, UInt32), (8, UInt32), (9, UInt32),
         (21, UInt16), (22, UInt16));
+    static readonly Layout ErgLap = new(4, 19, (MessageIndex, UInt16), (Timestamp, UInt32),
+        (0, Enum), (1, Enum), (2, UInt32), (7, UInt32), (8, UInt32), (9, UInt32),
+        (15, UInt8), (16, UInt8), (19, UInt16), (20, UInt16), (24, Enum), (71, UInt16));
+    static readonly Layout Workout = new(7, 26, (4, Enum), (6, UInt16), (11, Enum));
+    static readonly Layout WorkoutStep = new(8, 27, (MessageIndex, UInt16), (1, Enum), (2, UInt32),
+        (3, Enum), (4, UInt32), (5, UInt32), (6, UInt32));
     static readonly Layout Session = new(5, 18, (MessageIndex, UInt16), (Timestamp, UInt32),
         (0, Enum), (1, Enum), (2, UInt32), (5, Enum), (6, Enum), (7, UInt32), (8, UInt32),
         (9, UInt32), (20, UInt16), (22, UInt16), (23, UInt16), (25, UInt16), (26, UInt16));
@@ -29,6 +36,7 @@ internal static class FitExporter
 
     public static byte[] Create(RideRecord ride)
     {
+        int subSport = ride.IndoorWorkout ? IndoorCycling : VirtualActivity;
         long duration = Encode(ride.DurationSeconds, 1000, uint.MaxValue);
         long distance = Encode(ride.DistanceMeters, 100, uint.MaxValue);
         long start = (ride.StartedAt - Epoch).Ticks / TimeSpan.TicksPerSecond;
@@ -39,6 +47,7 @@ internal static class FitExporter
 
         long end = start + lastSecond;
         var points = BuildPoints(ride, lastSecond);
+        var intervals = RideIntervalSummary.Build(ride);
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
         writer.Write(new byte[14]);
@@ -46,7 +55,8 @@ internal static class FitExporter
         FileId.Define(writer);
         FileId.Write(writer, [4, 255, 1, start]); // Activity file, manufacturer Development.
         Sport.Define(writer);
-        Sport.Write(writer, [Cycling, VirtualActivity]);
+        Sport.Write(writer, [Cycling, subSport]);
+        if (intervals.Length > 0) WriteWorkout(writer, ride.RouteName, intervals);
         Event.Define(writer);
         Event.Write(writer, [start, Timer, Start]);
 
@@ -78,11 +88,16 @@ internal static class FitExporter
         var up = Encode(ascent, 1, ushort.MaxValue);
         var down = Encode(descent, 1, ushort.MaxValue);
         Event.Write(writer, [end, Timer, StopAll]);
-        Lap.Define(writer);
-        Lap.Write(writer, [0, end, LapEvent, Stop, start, duration, duration, distance, up, down]);
+        if (intervals.Length > 0)
+            WriteErgLaps(writer, start, end, intervals);
+        else
+        {
+            Lap.Define(writer);
+            Lap.Write(writer, [0, end, LapEvent, Stop, start, duration, duration, distance, up, down]);
+        }
         Session.Define(writer);
-        Session.Write(writer, [0, end, SessionEvent, Stop, start, Cycling, VirtualActivity, duration,
-            duration, distance, Encode(ride.AveragePowerWatts, 1, ushort.MaxValue), up, down, 0, 1]);
+        Session.Write(writer, [0, end, SessionEvent, Stop, start, Cycling, subSport, duration,
+            duration, distance, Encode(ride.AveragePowerWatts, 1, ushort.MaxValue), up, down, 0, Math.Max(1, intervals.Length)]);
         Activity.Define(writer);
         Activity.Write(writer, [end, duration, 1, 0, ActivityEvent, Stop]);
 
@@ -97,6 +112,52 @@ internal static class FitExporter
         stream.Position = length;
         writer.Write(FitCrc.Calculate(stream.GetBuffer().AsSpan(0, length)));
         return stream.ToArray();
+    }
+
+    static void WriteWorkout(BinaryWriter writer, string name, RideIntervalSummary[] intervals)
+    {
+        const int TimeDuration = 0, PowerTarget = 4, CustomTarget = 0, AbsolutePowerOffset = 1000;
+        var nameBytes = FitText(name);
+        Workout.Define(writer, (8, (byte)(nameBytes.Length + 1)));
+        Workout.Write(writer, [Cycling, intervals.Length, IndoorCycling], nameBytes, nameBytes.Length + 1);
+
+        var notes = intervals.Select((interval, i) => FitText(interval.Describe(i + 1))).ToArray();
+        int noteSize = notes.Max(note => note.Length) + 1;
+        WorkoutStep.Define(writer, (8, (byte)noteSize));
+        for (int i = 0; i < intervals.Length; i++)
+        {
+            var interval = intervals[i].Interval;
+            int watts = AbsolutePowerOffset + interval.TargetWatts;
+            WorkoutStep.Write(writer, [i, TimeDuration, interval.PlannedSeconds * 1000,
+                PowerTarget, CustomTarget, watts, watts], notes[i], noteSize);
+        }
+    }
+
+    static void WriteErgLaps(BinaryWriter writer, long start, long end, RideIntervalSummary[] intervals)
+    {
+        const int TimeTrigger = 1, SessionEndTrigger = 7;
+        ErgLap.Define(writer);
+        long lapStart = start;
+        for (int i = 0; i < intervals.Length; i++)
+        {
+            var interval = intervals[i];
+            bool last = i == intervals.Length - 1;
+            long lapEnd = last ? end : start + (long)Math.Round(interval.EndSeconds);
+            long duration = Encode(interval.Duration, 1000, uint.MaxValue);
+            ErgLap.Write(writer, [i, lapEnd, LapEvent, Stop, lapStart, duration, duration,
+                Encode(interval.Distance, 100, uint.MaxValue),
+                Encode(interval.AverageHeartRate, 1, byte.MaxValue), Encode(interval.MaxHeartRate, 1, byte.MaxValue),
+                Encode(interval.AveragePower, 1, ushort.MaxValue), Encode(interval.MaxPower, 1, ushort.MaxValue),
+                last ? SessionEndTrigger : TimeTrigger, i]);
+            lapStart = lapEnd;
+        }
+    }
+
+    static byte[] FitText(string value)
+    {
+        Span<byte> buffer = stackalloc byte[254]; // Field size is one byte and includes the terminating zero.
+        Encoding.UTF8.GetEncoder().Convert(value, buffer, true, out _, out int bytes, out _);
+        return buffer[..bytes].ToArray();
     }
 
     static List<RideSample> BuildPoints(RideRecord ride, long lastSecond)
@@ -148,22 +209,28 @@ internal static class FitExporter
 
     sealed class Layout(byte local, ushort global, params (byte Number, byte Type)[] fields)
     {
-        public void Define(BinaryWriter writer)
+        public void Define(BinaryWriter writer, (byte Number, byte Size)? textField = null)
         {
             writer.Write((byte)(0x40 | local));
             writer.Write((byte)0); // Reserved.
             writer.Write((byte)0); // Little endian.
             writer.Write(global);
-            writer.Write((byte)fields.Length);
+            writer.Write((byte)(fields.Length + (textField.HasValue ? 1 : 0)));
             foreach (var (number, type) in fields)
             {
                 writer.Write(number);
                 writer.Write(type switch { UInt16 => (byte)2, UInt32 or SInt32 => (byte)4, _ => (byte)1 });
                 writer.Write(type);
             }
+            if (textField is { } field)
+            {
+                writer.Write(field.Number);
+                writer.Write(field.Size);
+                writer.Write(String);
+            }
         }
 
-        public void Write(BinaryWriter writer, ReadOnlySpan<long> values)
+        public void Write(BinaryWriter writer, ReadOnlySpan<long> values, byte[]? text = null, int textSize = 0)
         {
             if (values.Length != fields.Length) throw new ArgumentException("Invalid FIT message length.");
             writer.Write(local);
@@ -176,6 +243,11 @@ internal static class FitExporter
                     case SInt32: writer.Write((int)values[i]); break;
                     default: writer.Write((byte)values[i]); break;
                 }
+            }
+            if (text != null)
+            {
+                writer.Write(text);
+                for (int i = text.Length; i < textSize; i++) writer.Write((byte)0);
             }
         }
     }

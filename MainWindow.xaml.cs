@@ -28,7 +28,8 @@ public partial class MainWindow : Window
     BluetoothLEDevice? device;
     GattDeviceService? service;
     GattCharacteristic? data, control;
-    TaskCompletionSource<byte[]>? reply;
+    sealed record TrainerReply(byte Opcode, TaskCompletionSource<byte[]> Completion);
+    volatile TrainerReply? reply;
     readonly SemaphoreSlim gate=new(1,1);
     double distance,speed,trainerSpeed,lastGrade=double.NaN;
     double demoSpeedKmh=20;
@@ -383,13 +384,24 @@ public partial class MainWindow : Window
         }
     }
     void ConnectionChanged(BluetoothLEDevice s,object e){if(s.ConnectionStatus==BluetoothConnectionStatus.Disconnected)Dispatcher.BeginInvoke(()=>{if(ReferenceEquals(device,s)&&trainerConnection==null&&(!riding||!demo)){riding=false;timer.Stop();SetRideMode(false);string message=UiText.Get("Trenažér se odpojil. Jízda zastavena.")+EndRide("Přerušeno");DisconnectCore();SetTrainerConnectionStatus(message);}});}
-    void ControlChanged(GattCharacteristic s,GattValueChangedEventArgs e){var b=new byte[e.CharacteristicValue.Length];DataReader.FromBuffer(e.CharacteristicValue).ReadBytes(b);reply?.TrySetResult(b);}
+    void ControlChanged(GattCharacteristic s,GattValueChangedEventArgs e)
+    {
+        if (!ReferenceEquals(control, s) || reply is not { } expected) return;
+        var bytes = new byte[e.CharacteristicValue.Length];
+        using var reader = DataReader.FromBuffer(e.CharacteristicValue);
+        reader.ReadBytes(bytes);
+        if (bytes.Length >= 3 && bytes[0] == 0x80 && bytes[1] == expected.Opcode)
+            expected.Completion.TrySetResult(bytes);
+    }
     async Task Command(byte[] b,CancellationToken cancellation=default){
         await gate.WaitAsync(cancellation);try{
             if(control==null)throw new Exception(UiText.Get("Trenažér není připojen."));
-            reply=new(TaskCreationOptions.RunContinuationsAsynchronously);using var w=new DataWriter();w.WriteBytes(b);
+            var response = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+            reply = new(b[0], response);
+            using var w=new DataWriter();
+            w.WriteBytes(b);
             if(await control.WriteValueAsync(w.DetachBuffer(),GattWriteOption.WriteWithResponse).AsTask(cancellation)!=GattCommunicationStatus.Success)throw new Exception(UiText.Get("Zápis příkazu selhal."));
-            var r=await reply.Task.WaitAsync(TimeSpan.FromSeconds(5),cancellation);
+            var r=await response.Task.WaitAsync(TimeSpan.FromSeconds(5),cancellation);
             if(r.Length<3||r[0]!=0x80||r[1]!=b[0]||r[2]!=1)throw new Exception(UiText.Get("Trenažér příkaz odmítl nebo nepodporuje."));
         }finally{reply=null;gate.Release();}
     }
@@ -1118,7 +1130,7 @@ public partial class MainWindow : Window
     void HandleClosing(object? sender,System.ComponentModel.CancelEventArgs e)
     {
         if(installingUpdate){e.Cancel=true;return;}
-        if(riding)
+        if(riding || ergRunning)
         {
             e.Cancel = true;
             Status.Text = UiText.Get("Před zavřením aplikace zastav jízdu.");

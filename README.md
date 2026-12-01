@@ -11,6 +11,12 @@ Suito Ride je aplikace pro Windows pro jízdu po GPX trase na chytrém cyklotren
 3. Ukázkovou jízdu můžeš spustit bez trenažéru. Pro skutečnou jízdu zapni Bluetooth a v dialogu **Trenažér** vyhledej a připoj vybrané zařízení. Aplikace si zapamatuje poslední úspěšně připojený trenažér a při příštím spuštění ho zkusí vyhledat a připojit.
 4. Ukázková jízda začne okamžitě. Před skutečnou jízdou se můžeš rozjet. Pětisekundový odpočet začne při rychlosti nad 15 km/h a kladné kadenci. Když rychlost nebo kadence klesne na nulu, vrátíš se k rozjetí. Přípravu lze zrušit klávesou Escape nebo tlačítkem v okně.
 
+## Intervalový trénink ERG
+
+V hlavním okně otevři **Intervalový trénink ERG**, nastav FTP a vyber Lehká vytrvalost, Sweet spot, Krátké intenzivní intervaly nebo Vlastní trénink. Vlastní plán zadávej po řádcích, například `3:30` a `90 %` nebo `180 W`. FTP a vlastní plán můžeš uložit do svého profilu. Pro start stačí připojit trenažér s ovládáním výkonu přes FTMS a začít šlapat. Po pětisekundovém odpočtu se cíle řídí časem jednotlivých intervalů.
+
+Obrazovka ukazuje plán, skutečný výkon, zbývající čas, kadenci a při připojených senzorech také tep a převod SRAM. Když pět sekund nepřicházejí údaje o šlapání, aplikace trénink ukončí a pošle pokyn k zastavení, pokud je trenažér připojený. ERG funguje bez GPX a ukládá se do historie jako indoor cyklistika včetně dostupné telemetrie. FIT obsahuje odjeté intervaly jako kola a jejich souhrny v poznámkách ke krokům tréninku. Při odesílání na Stravu se stejný souhrn předvyplní do editovatelného popisu.
+
 ## Mapy a trasy
 
 Základní mapa a navigační pohled MapLibre fungují bez klíče. Navigace se otáčí ve směru jízdy a sleduje polohu jezdce. Volitelně lze zadat vlastní klíč pro statická panoramata Mapy.com, Google Street View (Maps Embed API) nebo Google 3D (Maps JavaScript API). Při zapnutí Google 3D se vlevo zobrazí přehled celé trasy a ve 3D pohledu je vidět ikona silničního cyklisty. Klíče všech tří služeb najdeš v Nastavení. Poskytovatele panoramatu lze změnit u mapy i během jízdy. V Nastavení lze také upravit rozestup panoramat od 10 m (výchozí je 20 m), zobrazit velikost diskové mezipaměti a vyčistit ji. Za jízdy se při rychlosti pod 15 km/h požadují snímky o 2 m častěji a nad 30 km/h o 2 m méně často. Minimální rozestup požadavků je 10 m. Skutečné rozmístění snímků určuje poskytovatel.
@@ -49,7 +55,7 @@ Pokud připravuješ trasy na jiném počítači, ulož GPX do synchronizované s
 
 ## Historie a sdílení
 
-Skutečné jízdy se ukládají do historie. Tlačítkem **Uložit trénink…** vyexportuješ vybranou jízdu jako FIT nebo TCX. Odeslání na Stravu používá FIT typu virtuální cyklistika. FIT obsahuje trasu, výšku a telemetrii, kterou má daná jízda uloženou. Ukázkové jízdy se do historie neukládají. V polovině skutečné jízdy se uloží snímek okna, který najdeš přes **Fotky z trasy…**. Obsah mapového panelu závisí na použitém pohledu. Při dojezdu do cíle zazní krátký pokřik.
+Skutečné jízdy se ukládají do historie. Tlačítkem **Uložit trénink…** vyexportuješ vybranou jízdu jako FIT nebo TCX. Odeslání na Stravu používá FIT typu virtuální cyklistika pro jízdy po trase a indoor cyklistika pro ERG. FIT obsahuje trasu, výšku a telemetrii, kterou má daná jízda uloženou. Ukázkové jízdy se do historie neukládají. V polovině skutečné jízdy se uloží snímek okna, který najdeš přes **Fotky z trasy…**. Obsah mapového panelu závisí na použitém pohledu. Při dojezdu do cíle zazní krátký pokřik.
 
 Před odesláním na Stravu lze upravit název a přidat popis.
 

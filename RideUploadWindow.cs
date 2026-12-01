@@ -22,7 +22,8 @@ internal sealed class RideUploadWindow : SuitoDialog
         name = new TextBox { Text = $"Suito Ride: {ride.RouteName}", Margin = new Thickness(0, 2, 0, 8) };
         description = new TextBox
         {
-            MinHeight = 90, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
+            Text = string.Join(Environment.NewLine, RideIntervalSummary.Build(ride).Select((interval, i) => interval.Describe(i + 1))),
+            MinHeight = 90, MaxHeight = 220, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 2, 0, 10)
         };
         var send = new ActionButton(ButtonIcons.Send, "Odeslat") { IsDefault = true, Padding = new Thickness(9, 5, 9, 5) };

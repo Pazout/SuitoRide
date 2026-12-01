@@ -58,7 +58,7 @@ internal sealed class CountdownWindow : Window
         Left=bounds.Left;Top=bounds.Top;Width=bounds.Width;Height=bounds.Height;
     }
 
-    public void UpdateStart(int? remaining, double? speed, double? cadence, bool interrupted)
+    public void UpdateStart(int? remaining, double? speed, double? cadence, bool interrupted, bool erg = false)
     {
         number.Text = remaining?.ToString() ?? speed?.ToString("F1") ?? "—";
         subtitle.Text = remaining.HasValue ? UiText.Get("sekund do startu") : "km/h";
@@ -66,7 +66,9 @@ internal sealed class CountdownWindow : Window
         string speedText = speed?.ToString("F1") ?? "—";
         string cadenceText = cadence?.ToString("F0") ?? "—";
         telemetry.Text = UiText.Format($"Rychlost {speedText} km/h  ·  Kadence {cadenceText} ot/min");
-        hint.Text = remaining.HasValue ? "" : interrupted
+        hint.Text = remaining.HasValue ? "" : erg
+            ? UiText.Get(interrupted ? "Odpočet přerušen. Znovu začni šlapat." : "Začni plynule šlapat. Potom se spustí odpočet.")
+            : interrupted
             ? UiText.Format($"Odpočet přerušen. Rozjeď se znovu nad {RideStartCountdown.SpeedThresholdKmh} km/h.")
             : UiText.Format($"Rozjeď se nad {RideStartCountdown.SpeedThresholdKmh} km/h a pokračuj ve šlapání.");
     }
@@ -75,6 +77,14 @@ internal sealed class CountdownWindow : Window
     {
         number.Text = "—";
         subtitle.Text = UiText.Get("Trenažér se ještě připojuje.");
+        telemetry.Text = "";
+        hint.Text = "";
+    }
+
+    public void ShowPreparingErg()
+    {
+        number.Text = "—";
+        subtitle.Text = UiText.Get("Ověřuji rozsah výkonu trenažéru…");
         telemetry.Text = "";
         hint.Text = "";
     }

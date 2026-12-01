@@ -18,6 +18,7 @@
         <StackPanel Orientation="Horizontal">
           <TextBlock Text="SUITO RIDE" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,16,4"/>
           <local:ActionButton Content="{local:Ui 'Historie tréninků', Prompt=True}" Icon="{x:Static local:ButtonIcons.History}" Click="ShowHistory"/>
+          <local:ActionButton Content="{local:Ui 'Intervalový trénink ERG', Prompt=True}" Icon="{x:Static local:ButtonIcons.Fit}" Background="#07518a" Tag="#0866a7" Click="OpenErgWorkout"/>
           <local:ActionButton Content="{local:Ui 'Nastavení', Prompt=True}" Icon="{x:Static local:ButtonIcons.Settings}" Click="ShowMapSettings"/>
           <local:ActionButton Content="{local:Ui 'Společná jízda', Prompt=True}" Icon="{x:Static local:ButtonIcons.Group}" Click="OpenSharedRide"/>
           <local:ActionButton Content="{local:Ui 'Referenční jízda', Prompt=True}" Icon="{x:Static local:ButtonIcons.Follow}" Click="OpenReferenceRide"/>
