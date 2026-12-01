@@ -495,5 +495,7 @@
   "Datum testu": "テスト日",
   "Odhad FTP (W)": "推定FTP（W）",
   "Nejlepší minuta (W)": "ベスト1分（W）",
-  "Dokončil jsi poslední stupeň rampy. Pokud jsi mohl pokračovat, odhad FTP může být nízký.": "ランプの最終段階を完了しました。まだ続けられた場合、推定FTPは低めの可能性があります。"
+  "Dokončil jsi poslední stupeň rampy. Pokud jsi mohl pokračovat, odhad FTP může být nízký.": "ランプの最終段階を完了しました。まだ続けられた場合、推定FTPは低めの可能性があります。",
+  "Po dokončení automaticky odeslat na Stravu": "完了時にStravaへ自動アップロード",
+  "Volbu automatického odesílání se nepodařilo uložit.": "自動アップロード設定を保存できませんでした。"
 }

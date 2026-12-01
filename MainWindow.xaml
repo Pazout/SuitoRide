@@ -161,6 +161,8 @@
           <TextBlock x:Name="SramBatteryStatus" DockPanel.Dock="Right" Margin="12,0,0,0" Foreground="#9ed4c7" Visibility="Collapsed"/>
           <TextBlock x:Name="Status" Text="{local:Ui 'Načtěte trasu a vyhledejte trenažér.'}" Foreground="#9ed4c7" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
         </DockPanel>
+        <TextBlock x:Name="StravaUploadStatus" Visibility="Collapsed" Foreground="#9ed4c7"
+                   AutomationProperties.LiveSetting="Polite" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
       </StackPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
         <local:ActionButton x:Name="StartButton" Content="{local:Ui 'Zahájit jízdu', Prompt=True}" Icon="{x:Static local:ButtonIcons.Play}" Background="#07518a" Tag="#0866a7" FontWeight="SemiBold" Click="StartRide"/>

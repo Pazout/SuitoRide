@@ -8,13 +8,15 @@ namespace SuitoRide;
 internal sealed class HistoryWindow : SuitoDialog
 {
     readonly RideHistoryStore store;
-    readonly StravaService strava=new();
+    readonly StravaService strava;
+    readonly CheckBox autoUpload;
     readonly DataGrid grid;
     readonly TextBlock summary,status;
     readonly Button send,connect,forget,export,routePhotos;
-    public HistoryWindow(RideHistoryStore store)
+    public HistoryWindow(RideHistoryStore store, StravaService strava)
     {
         this.store=store;
+        this.strava=strava;
         Title=UiText.Get("Historie tréninků");Width=1000;Height=550;MinWidth=650;MinHeight=350;
         WindowStartupLocation=WindowStartupLocation.CenterOwner;
         var panel=new DockPanel{Margin=new Thickness(16)};
@@ -29,6 +31,21 @@ internal sealed class HistoryWindow : SuitoDialog
         actions.Children.Add(connect);actions.Children.Add(send);actions.Children.Add(export);actions.Children.Add(routePhotos);actions.Children.Add(forget);
         DockPanel.SetDock(actions,Dock.Top);panel.Children.Add(actions);
         status=new TextBlock{TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,8)};
+        autoUpload = new CheckBox
+        {
+            Content = UiText.Get("Po dokončení automaticky odeslat na Stravu"),
+            Foreground = Foreground, Margin = new Thickness(0, 0, 0, 8)
+        };
+        autoUpload.Click += (_, _) =>
+        {
+            try { strava.SetAutoUpload(autoUpload.IsChecked == true); RefreshStatus(); }
+            catch (Exception ex)
+            {
+                autoUpload.IsChecked = strava.AutoUploadEnabled;
+                status.Text = UiText.Get("Volbu automatického odesílání se nepodařilo uložit.") + " " + ex.Message;
+            }
+        };
+        DockPanel.SetDock(autoUpload, Dock.Top);panel.Children.Add(autoUpload);
         DockPanel.SetDock(status,Dock.Top);panel.Children.Add(status);
         grid=new DataGrid{AutoGenerateColumns=false,IsReadOnly=true,CanUserAddRows=false,
             HeadersVisibility=DataGridHeadersVisibility.Column,SelectionUnit=DataGridSelectionUnit.FullRow,SelectionMode=DataGridSelectionMode.Single};
@@ -44,17 +61,27 @@ internal sealed class HistoryWindow : SuitoDialog
         }catch(Exception ex){summary.Text=UiText.Get("Historii se nepodařilo načíst: ")+ex.Message;}
         panel.Children.Add(grid);Content=panel;
         connect.Click+=(_,_)=>{new StravaConnectWindow(strava){Owner=this}.ShowDialog();RefreshStatus();};
-        forget.Click+=(_,_)=>{
+        forget.Click+=async (_,_)=>{
             if(MessageBox.Show(this,UiText.Get("Odebrat uložené propojení se Stravou z tohoto počítače?"),"Strava",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
-            try{strava.Forget();RefreshStatus();}catch(Exception ex){status.Text=UiText.Get("Spojení nelze odebrat: ")+ex.Message;}
+            SetActionsEnabled(false);
+            try{await strava.ForgetAsync();RefreshStatus();}catch(Exception ex){status.Text=UiText.Get("Spojení nelze odebrat: ")+ex.Message;}
+            finally { SetActionsEnabled(true); }
         };
         send.Click+=SendRide;export.Click+=ExportRide;routePhotos.Click+=OpenRoutePhotos;
         RefreshStatus();
     }
-    void RefreshStatus() => status.Text = UiText.Get(strava.IsConnected ? "Strava připojena." : "Strava nepřipojena.");
+    void RefreshStatus()
+    {
+        autoUpload.IsEnabled = strava.IsConnected;
+        autoUpload.IsChecked = strava.AutoUploadEnabled;
+        status.Text = UiText.Get(strava.IsConnected ? "Strava připojena." : "Strava nepřipojena.");
+    }
 
-    void SetActionsEnabled(bool enabled) =>
+    void SetActionsEnabled(bool enabled)
+    {
         send.IsEnabled=connect.IsEnabled=forget.IsEnabled=export.IsEnabled=routePhotos.IsEnabled=enabled;
+        autoUpload.IsEnabled = enabled && strava.IsConnected;
+    }
     void ExportRide(object s,RoutedEventArgs e)
     {
         if(grid.SelectedItem is not RideRecord ride){status.Text=UiText.Get("Nejprve vyber jízdu.");return;}

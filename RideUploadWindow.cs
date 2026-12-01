@@ -18,11 +18,12 @@ internal sealed class RideUploadWindow : SuitoDialog
         SizeToContent = SizeToContent.Height;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
+        var defaults = StravaActivityDetails.FromRide(ride);
         var panel = new StackPanel { Margin = new Thickness(16) };
-        name = new TextBox { Text = $"Suito Ride: {ride.RouteName}", Margin = new Thickness(0, 2, 0, 8) };
+        name = new TextBox { Text = defaults.Name, Margin = new Thickness(0, 2, 0, 8) };
         description = new TextBox
         {
-            Text = string.Join(Environment.NewLine, RideIntervalSummary.Build(ride).Select((interval, i) => interval.Describe(i + 1))),
+            Text = defaults.Description,
             MinHeight = 90, MaxHeight = 220, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 2, 0, 10)
         };

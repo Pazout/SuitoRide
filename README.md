@@ -57,7 +57,7 @@ Pokud připravuješ trasy na jiném počítači, ulož GPX do synchronizované s
 
 ## Historie a sdílení
 
-Skutečné jízdy se ukládají do historie. Tlačítkem **Uložit trénink…** vyexportuješ vybranou jízdu jako FIT nebo TCX. Odeslání na Stravu používá FIT typu virtuální cyklistika pro jízdy po trase a indoor cyklistika pro ERG. FIT obsahuje trasu, výšku a telemetrii, kterou má daná jízda uloženou. U nových jízd přidává i jméno skutečně připojeného Bluetooth trenažéru do pole `device_info`. Ukázkové jízdy se do historie neukládají. V polovině skutečné jízdy se uloží snímek okna, který najdeš přes **Fotky z trasy…**. Obsah mapového panelu závisí na použitém pohledu. Při dojezdu do cíle zazní krátký pokřik.
+Skutečné jízdy se ukládají do historie. Tlačítkem **Uložit trénink…** vyexportuješ vybranou jízdu jako FIT nebo TCX. Odeslání na Stravu používá FIT typu virtuální cyklistika pro jízdy po trase a indoor cyklistika pro ERG. Po propojení Stravy můžeš v **Historii tréninků** zapnout **Po dokončení automaticky odeslat na Stravu**. Volba je výchozím nastavením vypnutá a platí pro nově dokončené jízdy a platné FTP testy. Jízda odchází s názvem a popisem včetně dostupných intervalů a výsledku FTP. Pokud se odeslání nepodaří, můžeš zkusit ruční odeslání z historie. FIT obsahuje trasu, výšku a telemetrii, kterou má daná jízda uloženou. U nových jízd přidává i jméno skutečně připojeného Bluetooth trenažéru do pole `device_info`. Ukázkové jízdy se do historie neukládají. V polovině skutečné jízdy se uloží snímek okna, který najdeš přes **Fotky z trasy…**. Obsah mapového panelu závisí na použitém pohledu. Při dojezdu do cíle zazní krátký pokřik.
 
 Před odesláním na Stravu lze upravit název a přidat popis.
 

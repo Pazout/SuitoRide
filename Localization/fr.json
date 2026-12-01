@@ -495,5 +495,7 @@
   "Datum testu": "Date du test",
   "Odhad FTP (W)": "FTP estimée (W)",
   "Nejlepší minuta (W)": "Meilleure minute (W)",
-  "Dokončil jsi poslední stupeň rampy. Pokud jsi mohl pokračovat, odhad FTP může být nízký.": "Tu as terminé le dernier palier. Si tu pouvais encore continuer, la FTP estimée est peut-être trop basse."
+  "Dokončil jsi poslední stupeň rampy. Pokud jsi mohl pokračovat, odhad FTP může být nízký.": "Tu as terminé le dernier palier. Si tu pouvais encore continuer, la FTP estimée est peut-être trop basse.",
+  "Po dokončení automaticky odeslat na Stravu": "Envoyer automatiquement sur Strava à la fin",
+  "Volbu automatického odesílání se nepodařilo uložit.": "Impossible d’enregistrer le réglage d’envoi automatique."
 }

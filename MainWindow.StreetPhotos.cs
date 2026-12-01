@@ -18,8 +18,6 @@ public partial class MainWindow
     StreetRidePhotos? streetRidePhotos, pendingStreetPhotos;
 
     Task ridePhotoSaves = Task.CompletedTask;
-    bool closingAfterPhotos;
-
     static bool IsStreetPhotoProvider(string provider) => provider == MapillaryProvider;
 
     bool StreetPhotoVisible => IsStreetPhotoProvider(streetProvider) && !navigationMode && activeGoogle3DKey == null;
@@ -171,14 +169,5 @@ public partial class MainWindow
         {
             Status.Text += " " + UiText.Get("Fotky z trasy se nepodařilo uložit.");
         }
-    }
-
-    async void CloseAfterRidePhotos()
-    {
-        closingAfterPhotos = true;
-        Status.Text = UiText.Get("Ukládám fotky z trasy…");
-        await ridePhotoSaves;
-        closingAfterPhotos = false;
-        Close();
     }
 }

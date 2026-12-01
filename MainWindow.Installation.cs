@@ -15,7 +15,7 @@ public partial class MainWindow
             Status.Text = UiText.Get("Kontroluji aktualizace na GitHubu…");
             var installed = MachineUpdates.InstalledVersion;
             var update = await AppUpdates.FindAsync(installed ?? new Version(0, 0, 0));
-            if (!IsLoaded || !ridePhotoSaves.IsCompleted || installingUpdate || riding || starting || pendingRide != null) return;
+            if (!IsLoaded || HasPendingRideWork || installingUpdate || riding || starting || pendingRide != null) return;
             if (update == null && installed == null)
                 throw new InvalidOperationException(UiText.Get("Veřejný balíček pro společnou instalaci není dostupný."));
 

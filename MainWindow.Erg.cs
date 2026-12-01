@@ -248,7 +248,7 @@ public partial class MainWindow
             }
             if (record is { DurationSeconds: >= 1 })
             {
-                var indoor = record with { IndoorWorkout = true, Intervals = intervals.ToArray(), Ftp = measurement };
+                var indoor = record with { IndoorWorkout = true, Intervals = intervals.ToArray(), Ftp = measurement, IsFtpTest = rampTest != null };
                 pendingRide = indoor;
                 try { text += " " + SaveRideToHistory(indoor); }
                 catch (Exception)

@@ -73,7 +73,7 @@ public partial class MainWindow : Window
             }
             if(!IsLoaded || installingUpdate)return;
             if(update==null){Status.Text=UiText.Get("Používáš aktuální vydání Suito Ride.");return;}
-            if(riding||starting||pendingRide!=null){Status.Text=UiText.Format($"Verze {update.Version} je dostupná. Instalace je možná po jízdě.");return;}
+            if(riding||starting||pendingRide!=null||HasPendingRideWork){Status.Text=UiText.Format($"Verze {update.Version} je dostupná. Instalace je možná po jízdě.");return;}
             string prompt = shared
                 ? UiText.Format($"Aktualizovat společnou instalaci Suito Ride na {update.Version}? Windows požádá o oprávnění správce a aplikace se znovu spustí po dokončení.")
                 : UiText.Format($"Stáhnout, nainstalovat a spustit Suito Ride {update.Version}? Nová verze se uloží do {AppUpdates.InstallFolder}.");
@@ -1129,10 +1129,13 @@ public partial class MainWindow : Window
         {
             status += " " + UiText.Get("Kopii FIT se nepodařilo uložit: ") + ex.Message;
         }
+        QueueStravaUpload(ride);
         return status;
     }
 
-    void ShowHistory(object s,RoutedEventArgs e) => new HistoryWindow(historyStore) { Owner=this }.ShowDialog();
+    void ShowHistory(object s,RoutedEventArgs e) => new HistoryWindow(historyStore, strava) { Owner=this }.ShowDialog();
+    bool closingAfterRideWork;
+
     void HandleClosing(object? sender,System.ComponentModel.CancelEventArgs e)
     {
         if(installingUpdate){e.Cancel=true;return;}
@@ -1151,11 +1154,20 @@ public partial class MainWindow : Window
             MessageBox.Show(Status.Text,UiText.Get("Neuložená jízda"),MessageBoxButton.OK,MessageBoxImage.Warning);
             return;
         }
-        if (!ridePhotoSaves.IsCompleted)
+        if (HasPendingRideWork)
         {
             e.Cancel = true;
-            if (!closingAfterPhotos) CloseAfterRidePhotos();
+            if (!closingAfterRideWork) CloseAfterRideWork();
         }
+    }
+
+    async void CloseAfterRideWork()
+    {
+        closingAfterRideWork = true;
+        Status.Text = UiText.Get(!stravaUploads.IsCompleted ? "Odesílám jízdu a čekám na zpracování ve Stravě…" : "Ukládám fotky z trasy…");
+        await Task.WhenAll(ridePhotoSaves, stravaUploads);
+        closingAfterRideWork = false;
+        Close();
     }
 
     string? routeSourcePath;

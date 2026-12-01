@@ -27,6 +27,44 @@ internal sealed class StravaService
     }
     string AuthPath=>Path.Combine(folder,"authorization.dat");
     public bool IsConnected=>File.Exists(AuthPath);
+    string AutoUploadPath => Path.Combine(folder, "auto-upload.txt");
+
+    public bool AutoUploadEnabled => AutoUploadAthlete() is long athlete && TryReadAthlete() == athlete;
+
+    long? AutoUploadAthlete()
+    {
+        try
+        {
+            if (File.Exists(AutoUploadPath) &&
+                long.TryParse(File.ReadAllText(AutoUploadPath), System.Globalization.CultureInfo.InvariantCulture, out long athlete) && athlete > 0)
+                return athlete;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        return null;
+    }
+
+    long? TryReadAthlete()
+    {
+        try { return IsConnected ? LoadCredentials().AthleteId : null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or JsonException or InvalidOperationException)
+        { return null; }
+    }
+
+    public void SetAutoUpload(bool enabled)
+    {
+        if (enabled)
+        {
+            var athlete = LoadCredentials().AthleteId;
+            WriteAtomic(AutoUploadPath, Encoding.UTF8.GetBytes(athlete.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        }
+        else if (File.Exists(AutoUploadPath)) File.Delete(AutoUploadPath);
+    }
+
+    internal static bool IsAutomaticCandidate(RideRecord ride)
+    {
+        if (ride.Result is not ("Dokončeno" or "Ukončeno")) return false;
+        return ride.IsFtpTest || ride.Ftp != null ? ride.Ftp != null : ride.Result == "Dokončeno";
+    }
     static readonly JsonSerializerOptions JsonOptions=new(){PropertyNameCaseInsensitive=true};
     void WriteAtomic(string path,byte[] bytes)
     {
@@ -48,13 +86,26 @@ internal sealed class StravaService
         try{return JsonSerializer.Deserialize<StravaCredentials>(plain,JsonOptions) ?? throw new InvalidDataException(UiText.Get("Uložené přihlášení je neplatné."));}
         finally{CryptographicOperations.ZeroMemory(plain);}
     }
-    public void Forget() { if(File.Exists(AuthPath))File.Delete(AuthPath); }
+    public async Task ForgetAsync()
+    {
+        SetAutoUpload(false);
+        await operation.WaitAsync();
+        try { if (File.Exists(AuthPath)) File.Delete(AuthPath); }
+        finally { operation.Release(); }
+    }
     static int FreePort()
     {
         var socket=new TcpListener(IPAddress.Loopback,0);socket.Start();
         try{return ((IPEndPoint)socket.LocalEndpoint).Port;}finally{socket.Stop();}
     }
     public async Task ConnectAsync(string clientId,string secret,CancellationToken token)
+    {
+        await operation.WaitAsync(token);
+        try { await ConnectCoreAsync(clientId, secret, token); }
+        finally { operation.Release(); }
+    }
+
+    async Task ConnectCoreAsync(string clientId,string secret,CancellationToken token)
     {
         clientId=clientId.Trim();secret=secret.Trim();
         if(!long.TryParse(clientId,out long id)||id<=0 || string.IsNullOrWhiteSpace(secret))
@@ -93,6 +144,8 @@ internal sealed class StravaService
             long athlete=root.GetProperty("athlete").GetProperty("id").GetInt64();
             var credentials=new StravaCredentials(clientId,secret,root.GetProperty("access_token").GetString()!,
                 root.GetProperty("refresh_token").GetString()!,root.GetProperty("expires_at").GetInt64(),athlete);
+            if (AutoUploadAthlete() is long automaticAthlete && automaticAthlete != athlete)
+                SetAutoUpload(false);
             SaveCredentials(credentials);
             return;
         }
@@ -121,60 +174,78 @@ internal sealed class StravaService
     public async Task<long> SendAsync(RideRecord ride, string name, string? description, CancellationToken token)
     {
         await operation.WaitAsync(token);
-        try {
-            var auth=await ValidCredentials(token);
-            var receipt=GetReceipt(auth.AthleteId,ride.Id);
-            if(receipt?.ActivityId is long existing)return existing;
-            if(receipt?.State=="sending")
-                throw new InvalidOperationException(UiText.Get("Výsledek předchozího odeslání není známý. Nejdřív ověř aktivitu ve Stravě, aby nevznikla duplicita."));
-            long uploadId;
-            if(receipt?.UploadId is long pending)uploadId=pending;
-            else {
-                byte[] fit = FitExporter.Create(ride);
-                using var form = new MultipartFormDataContent();
-                form.Add(new ByteArrayContent(fit), "file", $"suitoride-{ride.Id:N}.fit");
-                form.Add(new StringContent("fit"), "data_type");
-                form.Add(new StringContent(name), "name");
-                if (!string.IsNullOrWhiteSpace(description)) form.Add(new StringContent(description), "description");
-                form.Add(new StringContent($"suitoride-{ride.Id:N}"),"external_id");
-                using var request=new HttpRequestMessage(HttpMethod.Post,"https://www.strava.com/api/v3/uploads");
-                request.Headers.Authorization=new AuthenticationHeaderValue("Bearer",auth.AccessToken);
-                request.Content=form;
-                SetReceipt(auth.AthleteId,ride.Id,new("sending"));
-                HttpResponseMessage result;
-                try{result=await http.SendAsync(request,token);}
-                catch(Exception ex) when(ex is HttpRequestException or OperationCanceledException)
-                {throw new InvalidOperationException(UiText.Get("Nepodařilo se ověřit výsledek odeslání. Nejdřív zkontroluj Stravu, než jízdu odešleš znovu."),ex);}
-                using(result)
-                {
-                    if(!result.IsSuccessStatusCode)
-                    {
-                        if((int)result.StatusCode>=400 && (int)result.StatusCode<500 && result.StatusCode!=HttpStatusCode.Conflict)
-                            File.Delete(ReceiptPath(auth.AthleteId,ride.Id));
-                        throw new InvalidOperationException(UiText.Format($"Strava nahrání nepřijala (HTTP {(int)result.StatusCode})."));
-                    }
-                    using var json=JsonDocument.Parse(await result.Content.ReadAsStringAsync(token));
-                    uploadId=json.RootElement.GetProperty("id").GetInt64();
-                    SetReceipt(auth.AthleteId,ride.Id,new("pending",uploadId));
-                }
-            }
-            for(int i=0;i<30;i++)
+        try { return await SendCoreAsync(ride, name, description, await ValidCredentials(token), token); }
+        finally { operation.Release(); }
+    }
+
+    public async Task<long?> TrySendAutomaticallyAsync(RideRecord ride, CancellationToken token)
+    {
+        if (!IsAutomaticCandidate(ride)) return null;
+        await operation.WaitAsync(token);
+        try
+        {
+            if (AutoUploadAthlete() is not long athlete || TryReadAthlete() != athlete) return null;
+            var auth = await ValidCredentials(token);
+            if (AutoUploadAthlete() != auth.AthleteId) return null;
+            var details = StravaActivityDetails.FromRide(ride);
+            return await SendCoreAsync(ride, details.Name, details.Description, auth, token);
+        }
+        finally { operation.Release(); }
+    }
+
+    async Task<long> SendCoreAsync(RideRecord ride, string name, string? description, StravaCredentials auth, CancellationToken token)
+    {
+        var receipt=GetReceipt(auth.AthleteId,ride.Id);
+        if(receipt?.ActivityId is long existing)return existing;
+        if(receipt?.State=="sending")
+            throw new InvalidOperationException(UiText.Get("Výsledek předchozího odeslání není známý. Nejdřív ověř aktivitu ve Stravě, aby nevznikla duplicita."));
+        long uploadId;
+        if(receipt?.UploadId is long pending)uploadId=pending;
+        else {
+            byte[] fit = FitExporter.Create(ride);
+            using var form = new MultipartFormDataContent();
+            form.Add(new ByteArrayContent(fit), "file", $"suitoride-{ride.Id:N}.fit");
+            form.Add(new StringContent("fit"), "data_type");
+            form.Add(new StringContent(name), "name");
+            if (!string.IsNullOrWhiteSpace(description)) form.Add(new StringContent(description), "description");
+            form.Add(new StringContent($"suitoride-{ride.Id:N}"),"external_id");
+            using var request=new HttpRequestMessage(HttpMethod.Post,"https://www.strava.com/api/v3/uploads");
+            request.Headers.Authorization=new AuthenticationHeaderValue("Bearer",auth.AccessToken);
+            request.Content=form;
+            SetReceipt(auth.AthleteId,ride.Id,new("sending"));
+            HttpResponseMessage result;
+            try{result=await http.SendAsync(request,token);}
+            catch(Exception ex) when(ex is HttpRequestException or OperationCanceledException)
+            {throw new InvalidOperationException(UiText.Get("Nepodařilo se ověřit výsledek odeslání. Nejdřív zkontroluj Stravu, než jízdu odešleš znovu."),ex);}
+            using(result)
             {
-                using var request=new HttpRequestMessage(HttpMethod.Get,$"https://www.strava.com/api/v3/uploads/{uploadId}");
-                request.Headers.Authorization=new AuthenticationHeaderValue("Bearer",auth.AccessToken);
-                using var response=await http.SendAsync(request,token);
-                if(!response.IsSuccessStatusCode)throw new InvalidOperationException(UiText.Format($"Stav nahrávání nelze ověřit (HTTP {(int)response.StatusCode})."));
-                using var json=JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
-                var root=json.RootElement;
-                if(root.TryGetProperty("activity_id",out var a)&&a.ValueKind==JsonValueKind.Number)
+                if(!result.IsSuccessStatusCode)
                 {
-                    long activity=a.GetInt64();SetReceipt(auth.AthleteId,ride.Id,new("complete",uploadId,activity));return activity;
+                    if((int)result.StatusCode>=400 && (int)result.StatusCode<500 && result.StatusCode!=HttpStatusCode.Conflict)
+                        File.Delete(ReceiptPath(auth.AthleteId,ride.Id));
+                    throw new InvalidOperationException(UiText.Format($"Strava nahrání nepřijala (HTTP {(int)result.StatusCode})."));
                 }
-                if(root.TryGetProperty("error",out var error)&&error.ValueKind==JsonValueKind.String&&!string.IsNullOrWhiteSpace(error.GetString()))
-                    throw new InvalidOperationException(UiText.Get("Strava aktivitu nezpracovala: ")+error.GetString());
-                await Task.Delay(1000,token);
+                using var json=JsonDocument.Parse(await result.Content.ReadAsStringAsync(token));
+                uploadId=json.RootElement.GetProperty("id").GetInt64();
+                SetReceipt(auth.AthleteId,ride.Id,new("pending",uploadId));
             }
-            throw new InvalidOperationException(UiText.Get("Strava jízdu ještě zpracovává. Stav můžeš ověřit opětovným stiskem tlačítka."));
-        }finally{operation.Release();}
+        }
+        for(int i=0;i<30;i++)
+        {
+            using var request=new HttpRequestMessage(HttpMethod.Get,$"https://www.strava.com/api/v3/uploads/{uploadId}");
+            request.Headers.Authorization=new AuthenticationHeaderValue("Bearer",auth.AccessToken);
+            using var response=await http.SendAsync(request,token);
+            if(!response.IsSuccessStatusCode)throw new InvalidOperationException(UiText.Format($"Stav nahrávání nelze ověřit (HTTP {(int)response.StatusCode})."));
+            using var json=JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
+            var root=json.RootElement;
+            if(root.TryGetProperty("activity_id",out var a)&&a.ValueKind==JsonValueKind.Number)
+            {
+                long activity=a.GetInt64();SetReceipt(auth.AthleteId,ride.Id,new("complete",uploadId,activity));return activity;
+            }
+            if(root.TryGetProperty("error",out var error)&&error.ValueKind==JsonValueKind.String&&!string.IsNullOrWhiteSpace(error.GetString()))
+                throw new InvalidOperationException(UiText.Get("Strava aktivitu nezpracovala: ")+error.GetString());
+            await Task.Delay(1000,token);
+        }
+        throw new InvalidOperationException(UiText.Get("Strava jízdu ještě zpracovává. Stav můžeš ověřit opětovným stiskem tlačítka."));
     }
 }

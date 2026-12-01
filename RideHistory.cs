@@ -15,7 +15,7 @@ public sealed record RideRecord(
     Guid Id, DateTimeOffset StartedAt, string RouteName, string Result,
     double DurationSeconds, double DistanceMeters, double? AveragePowerWatts, IReadOnlyList<RideSample>? Samples = null,
     string? RoutePath = null, RidePosition? StartPosition = null, RidePosition? EndPosition = null, bool IndoorWorkout = false,
-    IReadOnlyList<RideInterval>? Intervals = null, FtpTestMeasurement? Ftp = null, string? TrainerName = null)
+    IReadOnlyList<RideInterval>? Intervals = null, FtpTestMeasurement? Ftp = null, string? TrainerName = null, bool IsFtpTest = false)
 {
     public string DateDisplay => StartedAt.ToLocalTime().ToString("g");
     [System.Text.Json.Serialization.JsonIgnore]
