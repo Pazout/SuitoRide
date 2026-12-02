@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Media;
 
 namespace SuitoRide;
@@ -11,9 +12,11 @@ internal sealed record ErgBlock(int Seconds, short Watts);
 
 internal sealed class ErgLiveWindow : SuitoDialog
 {
-    readonly TextBlock target, actual, remaining, cadence, heart, interval, next, status;
+    readonly TextBlock target, actual, remaining, cadence, heart, interval, average, next, status;
     readonly RunGear gear = new();
     readonly ErgChart chart;
+    readonly ErgPowerLane powerLane = new() { Height = 30 };
+    readonly TextBlock powerLaneTitle, powerLaneResult;
     readonly ActionButton stop = new(ButtonIcons.Stop, "Zastavit");
     readonly ActionButton close = new(ButtonIcons.Close, "Zavřít") { Visibility = Visibility.Collapsed, IsCancel = true };
     public bool Active { get; private set; } = true;
@@ -26,7 +29,7 @@ internal sealed class ErgLiveWindow : SuitoDialog
         Width = 1000;
         Height = 680;
         MinWidth = 460;
-        MinHeight = 440;
+        MinHeight = 540;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         var layout = new DockPanel { Margin = new Thickness(22) };
@@ -34,11 +37,32 @@ internal sealed class ErgLiveWindow : SuitoDialog
         header.Children.Add(new TextBlock { Text = name, FontSize = 26, FontWeight = FontWeights.SemiBold });
         interval = new TextBlock { FontSize = 16, Foreground = Brushes.LightSteelBlue, Margin = new Thickness(0, 4, 0, 6) };
         header.Children.Add(interval);
-        var primary = new UniformGrid { Columns = 3 };
+        var primary = new UniformGrid { Columns = 3, Width = 720 };
         target = AddMetric(primary, "Cílový výkon", 52, Color.FromRgb(116, 216, 255));
         actual = AddMetric(primary, "Skutečný výkon", 52, Color.FromRgb(255, 207, 100));
         remaining = AddMetric(primary, "Do konce intervalu", 52, Colors.White);
         header.Children.Add(new Viewbox { StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Stretch, Child = primary });
+        average = new TextBlock
+        {
+            Text = "—", Foreground = ErgChart.AverageBrush, TextAlignment = TextAlignment.Center,
+            Margin = new Thickness(0, 0, 0, 6)
+        };
+        AutomationProperties.SetName(average, UiText.Get("Průměrný výkon"));
+        header.Children.Add(average);
+
+        var lanePanel = new StackPanel { MaxWidth = 720, Margin = new Thickness(0, 0, 0, 6) };
+        powerLaneTitle = new TextBlock { Text = UiText.Get("Drž stopu"), FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center };
+        lanePanel.Children.Add(powerLaneTitle);
+        AutomationProperties.SetName(powerLane, UiText.Get("Drž stopu"));
+        lanePanel.Children.Add(powerLane);
+        powerLaneResult = new TextBlock
+        {
+            Text = " ", Foreground = Brushes.LightSteelBlue,
+            TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap
+        };
+        AutomationProperties.SetLiveSetting(powerLaneResult, AutomationLiveSetting.Polite);
+        lanePanel.Children.Add(powerLaneResult);
+        header.Children.Add(lanePanel);
         AddDock(layout, header, Dock.Top);
 
         var footer = new StackPanel();
@@ -93,6 +117,7 @@ internal sealed class ErgLiveWindow : SuitoDialog
             Text = "—", FontSize = size, FontWeight = FontWeights.SemiBold,
             Foreground = new SolidColorBrush(color), TextAlignment = TextAlignment.Center
         };
+        Typography.SetNumeralAlignment(value, FontNumeralAlignment.Tabular);
         AutomationProperties.SetName(value, UiText.Get(label));
         card.Children.Add(value);
         parent.Children.Add(card);
@@ -106,7 +131,7 @@ internal sealed class ErgLiveWindow : SuitoDialog
     }
 
     public void ShowProgress(int index, IReadOnlyList<ErgBlock> plan, double secondsLeft, double elapsed,
-        double? watts, double? rpm, int? bpm, int? frontGear, int? rearGear, bool sample)
+        double? watts, double? averageWatts, double? rpm, int? bpm, int? frontGear, int? rearGear, bool sample)
     {
         interval.Text = UiText.Format($"Interval {index + 1} z {plan.Count}");
         target.Text = $"{plan[index].Watts} W";
@@ -117,7 +142,25 @@ internal sealed class ErgLiveWindow : SuitoDialog
         gear.Front.Text = frontGear?.ToString() ?? "—";
         gear.Rear.Text = rearGear.HasValue || frontGear.HasValue ? "/" + (rearGear?.ToString() ?? "—") : "";
         next.Text = index + 1 < plan.Count ? UiText.Format($"Další interval: {plan[index + 1].Watts} W") : "";
-        chart.Update(elapsed, watts, sample);
+        average.Text = averageWatts is double mean
+            ? UiText.Format($"Průměr intervalu: {mean:F0} W ({(mean - plan[index].Watts):+0;-0;0} W od cíle)")
+            : "—";
+        chart.Update(index, elapsed, watts, averageWatts, sample);
+    }
+
+    public void ShowPowerLane(double targetWatts, double? smoothedWatts)
+    {
+        double lower = targetWatts * (1 - ErgPowerLaneScore.Tolerance);
+        double upper = targetWatts * (1 + ErgPowerLaneScore.Tolerance);
+        powerLaneTitle.Text = $"{UiText.Get("Drž stopu")} · {lower:0.##}–{upper:0.##} W";
+        powerLane.Update(targetWatts, smoothedWatts);
+    }
+
+    public void ShowPowerLaneResult(int index, ErgPowerLaneScore score)
+    {
+        int seconds = (int)Math.Floor(score.LongestStreakSeconds);
+        string streak = $"{seconds / 60}:{seconds % 60:00}";
+        powerLaneResult.Text = UiText.Format($"Interval {index + 1}: {score.PercentInBand:F0} % času v pásmu · nejdelší série {streak}");
     }
 
     void RequestStop()
@@ -150,16 +193,23 @@ internal sealed class ErgLiveWindow : SuitoDialog
 internal sealed class ErgChart(ErgBlock[] blocks) : FrameworkElement
 {
     static readonly Brush PanelFill = Frozen(24, 42, 55), TargetFill = Frozen(47, 105, 133);
+    public static Brush AverageBrush { get; } = Frozen(153, 241, 175);
     static readonly Pen TargetLine = Line(116, 216, 255, 2), ActualLine = Line(255, 207, 100, 2),
-        GridLine = Line(63, 83, 97, 1), CursorLine = Line(238, 247, 255, 1);
+        GridLine = Line(63, 83, 97, 1), TimeGridLine = Line(76, 104, 119, 1),
+        CursorLine = Line(238, 247, 255, 1);
+    static readonly Pen AverageLine = CreateAverageLine();
     readonly int duration = blocks.Sum(block => block.Seconds);
     readonly List<(double Seconds, double? Watts)> actual = [];
     double elapsed;
+    int intervalIndex;
+    double? intervalAverage;
     double peak = blocks.Max(block => block.Watts);
 
-    public void Update(double seconds, double? watts, bool sample)
+    public void Update(int index, double seconds, double? watts, double? averageWatts, bool sample)
     {
+        intervalIndex = index;
         elapsed = seconds;
+        intervalAverage = averageWatts;
         if (sample)
         {
             actual.Add((seconds, watts));
@@ -173,25 +223,57 @@ internal sealed class ErgChart(ErgBlock[] blocks) : FrameworkElement
         if (ActualWidth < 100 || ActualHeight < 72) return;
         dc.DrawRoundedRectangle(PanelFill, null, new Rect(RenderSize), 8, 8);
         var area = new Rect(50, 14, ActualWidth - 66, ActualHeight - 44);
-        double ceiling = Math.Max(50, Math.Ceiling(peak * 1.15 / 50) * 50);
+        double ceiling = Math.Max(50, Math.Ceiling(Math.Max(peak, intervalAverage ?? 0) * 1.15 / 50) * 50);
         double X(double seconds) => area.Left + area.Width * Math.Clamp(seconds / duration, 0, 1);
         double Y(double watts) => area.Bottom - area.Height * Math.Clamp(watts / ceiling, 0, 1);
         foreach (double watts in new[] { 0d, ceiling / 2, ceiling })
         {
             double y = Y(watts);
             dc.DrawLine(GridLine, new(area.Left, y), new(area.Right, y));
-            Text($"{watts:F0} W", new(6, y - 6));
+            dc.DrawText(FormatText($"{watts:F0} W"), new(6, y - 6));
         }
         int start = 0;
         double? previousTop = null;
-        foreach (var block in blocks)
+        double averageLeft = 0, averageRight = 0;
+        for (int i = 0; i < blocks.Length; i++)
         {
+            var block = blocks[i];
             double x = X(start), end = X(start += block.Seconds), y = Y(block.Watts);
+            if (i == intervalIndex)
+            {
+                averageLeft = x;
+                averageRight = end;
+            }
             dc.DrawRectangle(TargetFill, null, new Rect(x, y, end - x, area.Bottom - y));
             dc.DrawLine(TargetLine, new(x, y), new(end, y));
             if (previousTop is double last) dc.DrawLine(TargetLine, new(x, last), new(x, y));
             previousTop = y;
         }
+        const int timeMarkSeconds = 5 * 60;
+        var firstLabel = FormatText("0:00");
+        var lastLabel = FormatText($"{duration / 60}:{duration % 60:00}");
+        double labelY = area.Bottom + 5;
+        double lastLabelX = area.Right - lastLabel.Width;
+        double previousLabelRight = area.Left + firstLabel.Width;
+        dc.DrawText(firstLabel, new(area.Left, labelY));
+        if (previousLabelRight + 8 <= lastLabelX)
+            dc.DrawText(lastLabel, new(lastLabelX, labelY));
+        for (int tick = timeMarkSeconds; tick <= duration; tick += timeMarkSeconds)
+        {
+            double x = X(tick);
+            dc.DrawLine(TimeGridLine, new(x, area.Top), new(x, area.Bottom));
+            var label = FormatText($"{tick / 60}:00");
+            double left = x - label.Width / 2;
+            if (left < previousLabelRight + 8 || left + label.Width + 8 > lastLabelX) continue;
+            dc.DrawText(label, new(left, labelY));
+            previousLabelRight = left + label.Width;
+        }
+        if (intervalAverage is double mean)
+        {
+            double y = Y(mean);
+            dc.DrawLine(AverageLine, new(averageLeft, y), new(averageRight, y));
+        }
+
         var actualPath = new StreamGeometry();
         using (var path = actualPath.Open())
         {
@@ -208,13 +290,9 @@ internal sealed class ErgChart(ErgBlock[] blocks) : FrameworkElement
         dc.DrawGeometry(null, ActualLine, actualPath);
         double cursor = X(elapsed);
         dc.DrawLine(CursorLine, new(cursor, area.Top), new(cursor, area.Bottom));
-        Text("0:00", new(area.Left, area.Bottom + 5));
-        string total = $"{duration / 60}:{duration % 60:00}";
-        Text(total, new(area.Right - 8 * total.Length, area.Bottom + 5));
-
-        void Text(string text, Point position) => dc.DrawText(new FormattedText(text, CultureInfo.CurrentCulture,
+        FormattedText FormatText(string text) => new(text, CultureInfo.CurrentCulture,
             FlowDirection.LeftToRight, new Typeface("Segoe UI"), 12, Brushes.LightSteelBlue,
-            VisualTreeHelper.GetDpi(this).PixelsPerDip), position);
+            VisualTreeHelper.GetDpi(this).PixelsPerDip);
     }
 
     static SolidColorBrush Frozen(byte r, byte g, byte b)
@@ -222,6 +300,13 @@ internal sealed class ErgChart(ErgBlock[] blocks) : FrameworkElement
         var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
         brush.Freeze();
         return brush;
+    }
+
+    static Pen CreateAverageLine()
+    {
+        var pen = new Pen(AverageBrush, 2) { DashStyle = DashStyles.Dash };
+        pen.Freeze();
+        return pen;
     }
 
     static Pen Line(byte r, byte g, byte b, double width)

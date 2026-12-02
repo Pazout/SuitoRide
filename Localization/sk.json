@@ -1,4 +1,7 @@
 {
+  "Drž stopu": "Drž stopu",
+  "Interval {0}: {1:F0} % času v pásmu · nejdelší série {2}": "Interval {0}: {1:F0} % času v pásme · najdlhšia séria {2}",
+  "Průměr intervalu: {0:F0} W ({1:+0;-0;0} W od cíle)": "Priemer intervalu: {0:F0} W ({1:+0;-0;0} W od cieľa)",
   "Vybrat složku GPX": "Vybrať priečinok GPX",
   "Vypnout automatické ukládání": "Vypnúť automatické ukladanie",
   "Katalog GPX": "Katalóg GPX",

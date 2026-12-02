@@ -1,4 +1,7 @@
 {
+  "Drž stopu": "ラインをキープ",
+  "Interval {0}: {1:F0} % času v pásmu · nejdelší série {2}": "区間 {0}：目標範囲内 {1:F0}% · 最長連続 {2}",
+  "Průměr intervalu: {0:F0} W ({1:+0;-0;0} W od cíle)": "区間平均：{0:F0} W（目標との差 {1:+0;-0;0} W）",
   "Vybrat složku GPX": "GPX フォルダーを選択",
   "Vypnout automatické ukládání": "自動保存を無効にする",
   "Katalog GPX": "GPX カタログ",

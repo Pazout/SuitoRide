@@ -1,4 +1,7 @@
 {
+  "Drž stopu": "Trzymaj tor",
+  "Interval {0}: {1:F0} % času v pásmu · nejdelší série {2}": "Interwał {0}: {1:F0}% czasu w strefie · najdłuższa seria {2}",
+  "Průměr intervalu: {0:F0} W ({1:+0;-0;0} W od cíle)": "Średnia interwału: {0:F0} W ({1:+0;-0;0} W względem celu)",
   "Vybrat složku GPX": "Wybierz folder GPX",
   "Vypnout automatické ukládání": "Wyłącz automatyczne zapisywanie",
   "Katalog GPX": "Katalog GPX",

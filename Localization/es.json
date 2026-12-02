@@ -1,4 +1,7 @@
 {
+  "Drž stopu": "Mantén la línea",
+  "Interval {0}: {1:F0} % času v pásmu · nejdelší série {2}": "Intervalo {0}: {1:F0} % del tiempo en zona · racha más larga {2}",
+  "Průměr intervalu: {0:F0} W ({1:+0;-0;0} W od cíle)": "Media del intervalo: {0:F0} W ({1:+0;-0;0} W respecto al objetivo)",
   "Vybrat složku GPX": "Elegir carpeta GPX",
   "Vypnout automatické ukládání": "Desactivar guardado automático",
   "Katalog GPX": "Catálogo GPX",

@@ -167,6 +167,10 @@ public partial class MainWindow
                     live.SetStatus(UiText.Get("Jízda zahájena."));
                 }
                 var interval = Stopwatch.StartNew();
+                DateTime lastIntervalPower = DateTime.UtcNow;
+                double intervalPowerSum = 0;
+                int intervalPowerSamples = 0;
+                var powerLane = new ErgPowerLaneScore(block.Watts);
                 if (rampTest != null && index == 1) rampStarted = DateTime.UtcNow;
                 intervals.Add(new(block.Seconds, block.Watts, index == 0 ? 0 : workout.ElapsedSeconds, coveredMeters));
                 PlayCountdownSound(true);
@@ -178,6 +182,14 @@ public partial class MainWindow
                     var now = DateTime.UtcNow;
                     double seconds = total.Elapsed.TotalSeconds;
                     double? actual = now - powerReceived <= ErgTelemetryTimeout ? currentPower : null;
+                    double? newPower = null;
+                    if (actual is double measuredPower && powerReceived > lastIntervalPower)
+                    {
+                        newPower = measuredPower;
+                        intervalPowerSum += measuredPower;
+                        intervalPowerSamples++;
+                        lastIntervalPower = powerReceived;
+                    }
                     double? speed = now - lastData <= ErgTelemetryTimeout ? trainerSpeed : null;
                     double? cadence = ReadCadence(now, ErgTelemetryTimeout).Rpm;
                     if (rampTest?.ObservePedaling(now, powerReceived, currentPower, cadenceReceived, currentCadence) == true)
@@ -194,6 +206,8 @@ public partial class MainWindow
 
                     double elapsed = interval.Elapsed.TotalSeconds;
                     double left = Math.Max(0, block.Seconds - elapsed);
+                    powerLane.Update(Math.Min(elapsed, block.Seconds), elapsed <= block.Seconds ? newPower : null);
+                    live.ShowPowerLane(block.Watts, powerLane.SmoothedWatts);
                     int remainingSeconds = (int)Math.Ceiling(left);
                     // Leave room for the 460 ms start tone even in intervals of three seconds or less.
                     if (elapsed >= 0.5 && remainingSeconds is >= 1 and <= 3 && remainingSeconds != lastTickSecond)
@@ -211,9 +225,14 @@ public partial class MainWindow
                         workout.AddSample(coveredMeters, speed, cadence, actual, CurrentHeartRate, null);
                         lastSample = seconds;
                     }
-                    live.ShowProgress(index, plan, left, plannedElapsed, actual, cadence, CurrentHeartRate,
+                    double? average = intervalPowerSamples > 0 ? intervalPowerSum / intervalPowerSamples : null;
+                    live.ShowProgress(index, plan, left, plannedElapsed, actual, average, cadence, CurrentHeartRate,
                         sramFrontGear, sramRearGear, sample);
-                    if (left <= 0 && rampTest?.StopPending != true) break;
+                    if (left <= 0 && rampTest?.StopPending != true)
+                    {
+                        live.ShowPowerLaneResult(index, powerLane);
+                        break;
+                    }
                     await Task.Delay(100, token);
                 }
                 priorBlocks += block.Seconds;
