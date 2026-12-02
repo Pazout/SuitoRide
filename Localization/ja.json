@@ -1,4 +1,12 @@
 {
+  "Pro aktualizaci nainstaluj Microsoft .NET 10 Desktop Runtime (x64) a zkus to znovu.": "Microsoft .NET 10 Desktop Runtime (x64) をインストールしてから、更新を再試行してください。",
+  "Tempo 3 × 8 min": "テンポ 3 × 8 分",
+  "Práh 2 × 20 min": "閾値 2 × 20 分",
+  "Pod a nad prahem 2 × 12 min": "オーバーアンダー 2 × 12 分",
+  "Název tréninku": "トレーニング名",
+  "Zadej název tréninku.": "トレーニング名を入力してください。",
+  "Tento název tréninku už existuje.": "同じ名前のトレーニングが既にあります。",
+  "Trénink uložen.": "トレーニングを保存しました。",
   "Drž stopu": "ラインをキープ",
   "Interval {0}: {1:F0} % času v pásmu · nejdelší série {2}": "区間 {0}：目標範囲内 {1:F0}% · 最長連続 {2}",
   "Průměr intervalu: {0:F0} W ({1:+0;-0;0} W od cíle)": "区間平均：{0:F0} W（目標との差 {1:+0;-0;0} W）",

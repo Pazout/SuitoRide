@@ -44,6 +44,28 @@ function Assert-ReleaseAsset {
     return $asset
 }
 
+function Test-Net10($directory, $component) {
+    if (![IO.Directory]::Exists($directory)) { return $false }
+    foreach ($path in [IO.Directory]::EnumerateDirectories($directory)) {
+        $frameworkVersion = $null
+        if ([version]::TryParse([IO.Path]::GetFileName($path), [ref]$frameworkVersion) -and
+            $frameworkVersion.Major -eq 10 -and $frameworkVersion.Minor -eq 0 -and
+            [IO.File]::Exists((Join-Path $path $component))) { return $true }
+    }
+    return $false
+}
+
+function Assert-DesktopRuntime {
+    if (!$thin) { return }
+    $dotnet = Join-Path $root 'dotnet'
+    if ($arm64) { $dotnet = Join-Path $dotnet 'x64' }
+    if (![IO.File]::Exists((Join-Path $dotnet 'dotnet.exe')) -or
+        !(Test-Net10 (Join-Path $dotnet 'shared\Microsoft.NETCore.App') 'coreclr.dll') -or
+        !(Test-Net10 (Join-Path $dotnet 'shared\Microsoft.WindowsDesktop.App') 'PresentationFramework.dll')) {
+        throw 'Microsoft .NET 10 Desktop Runtime (x64) is required.'
+    }
+}
+
 function Get-Archive($asset, $path) {
     Add-Type -AssemblyName System.Net.Http
     $client = [Net.Http.HttpClient]::new()
@@ -180,6 +202,7 @@ try {
     $zip = Join-Path $workspace 'update.zip'
     Get-Archive $asset $zip
     Expand-VerifiedArchive $zip
+    Assert-DesktopRuntime
 
     if (Test-InstallationInUse) { exit 2 }
     try { Set-Installation }

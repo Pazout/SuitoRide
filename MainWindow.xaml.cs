@@ -74,6 +74,7 @@ public partial class MainWindow : Window
             if(!IsLoaded || installingUpdate)return;
             if(update==null){Status.Text=UiText.Get("Používáš aktuální vydání Suito Ride.");return;}
             if(riding||starting||pendingRide!=null||HasPendingRideWork){Status.Text=UiText.Format($"Verze {update.Version} je dostupná. Instalace je možná po jízdě.");return;}
+            AppUpdates.EnsureRuntime(update);
             string prompt = shared
                 ? UiText.Format($"Aktualizovat společnou instalaci Suito Ride na {update.Version}? Windows požádá o oprávnění správce a aplikace se znovu spustí po dokončení.")
                 : UiText.Format($"Stáhnout, nainstalovat a spustit Suito Ride {update.Version}? Nová verze se uloží do {AppUpdates.InstallFolder}.");
@@ -87,7 +88,7 @@ public partial class MainWindow : Window
             StartButton.IsEnabled=DemoButton.IsEnabled=false;
             if (shared)
             {
-                await MachineUpdates.StartAsync(update.Version);
+                await MachineUpdates.StartAsync(update);
                 installingUpdate = false;
                 Close();
                 return;

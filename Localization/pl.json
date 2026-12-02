@@ -1,4 +1,12 @@
 {
+  "Pro aktualizaci nainstaluj Microsoft .NET 10 Desktop Runtime (x64) a zkus to znovu.": "Zainstaluj Microsoft .NET 10 Desktop Runtime (x64) i ponów aktualizację.",
+  "Tempo 3 × 8 min": "Tempo 3 × 8 min",
+  "Práh 2 × 20 min": "Próg 2 × 20 min",
+  "Pod a nad prahem 2 × 12 min": "Poniżej i powyżej progu 2 × 12 min",
+  "Název tréninku": "Nazwa treningu",
+  "Zadej název tréninku.": "Wpisz nazwę treningu.",
+  "Tento název tréninku už existuje.": "Trening o tej nazwie już istnieje.",
+  "Trénink uložen.": "Trening zapisany.",
   "Drž stopu": "Trzymaj tor",
   "Interval {0}: {1:F0} % času v pásmu · nejdelší série {2}": "Interwał {0}: {1:F0}% czasu w strefie · najdłuższa seria {2}",
   "Průměr intervalu: {0:F0} W ({1:+0;-0;0} W od cíle)": "Średnia interwału: {0:F0} W ({1:+0;-0;0} W względem celu)",

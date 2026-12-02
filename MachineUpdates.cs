@@ -48,18 +48,21 @@ internal static class MachineUpdates
         }
     }
 
-    public static async Task StartAsync(Version version)
+    public static async Task StartAsync(AppUpdates.Update update)
     {
+        AppUpdates.EnsureRuntime(update);
         using var script = typeof(MachineUpdates).Assembly.GetManifestResourceStream("SuitoRide.Assets.MachineUpdate.ps1")
             ?? throw new InvalidOperationException();
         using var reader = new StreamReader(script);
         string updateScript = await reader.ReadToEndAsync();
 
-        // Only version and process ID are sent to the elevated process. It obtains the ZIP
+        // The elevated process receives the version and package type. It obtains the ZIP
         // and the expected hash itself and works inside the protected Program Files folder.
-        string tag = $"v{version.ToString(3)}";
+        string tag = $"v{update.Version.ToString(3)}";
         int processId = Environment.ProcessId;
-        string arguments = Encode($"$tag = '{tag}'; $parentId = {processId};\n" + updateScript);
+        string thin = update.RequiresDesktopRuntime ? "$true" : "$false";
+        string arm64 = AppUpdates.IsArm64 ? "$true" : "$false";
+        string arguments = Encode($"$tag = '{tag}'; $parentId = {processId}; $thin = {thin}; $arm64 = {arm64};\n" + updateScript);
         string powerShell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
         string coordinator = $$"""
             $ErrorActionPreference = 'Stop'

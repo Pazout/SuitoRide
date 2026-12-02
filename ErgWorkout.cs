@@ -32,6 +32,7 @@ internal sealed record ErgInterval(int Seconds, int Intensity, bool PercentFtp)
 internal sealed record ErgWorkout(string Name, ErgInterval[] Intervals)
 {
     public const int MaximumBlocks = 100;
+    public const int MaximumNameLength = 64;
     public const int MaximumDurationSeconds = 8 * 60 * 60;
     public int TotalSeconds => Intervals.Sum(interval => interval.Seconds);
 
@@ -40,13 +41,26 @@ internal sealed record ErgWorkout(string Name, ErgInterval[] Intervals)
         new("Lehká vytrvalost", [At(8, 50), At(22, 65), At(5, 45)]),
         new("Sweet spot", [At(8, 55), At(8, 90), At(4, 55), At(8, 90), At(4, 55), At(8, 90), At(6, 45)]),
         new("Krátké intenzivní intervaly", [At(10, 55), At(3, 110), At(3, 55), At(3, 110), At(3, 55),
-            At(3, 110), At(3, 55), At(3, 110), At(3, 55), At(3, 110), At(8, 45)])
+            At(3, 110), At(3, 55), At(3, 110), At(3, 55), At(3, 110), At(8, 45)]),
+        new("Tempo 3 × 8 min", [At(8, 55), At(8, 82), At(3, 55), At(8, 82), At(3, 55), At(8, 82), At(5, 45)]),
+        new("Práh 2 × 20 min", [At(10, 55), At(20, 95), At(5, 55), At(20, 95), At(5, 45)]),
+        new("Pod a nad prahem 2 × 12 min", [At(10, 55), .. Repeat(3, At(2, 95), At(2, 105)), At(4, 55),
+            .. Repeat(3, At(2, 95), At(2, 105)), At(6, 45)]),
+        new("VO₂ max 30/30", [At(10, 55), .. Repeat(8, new(30, 115, true), new(30, 50, true)), At(4, 55),
+            .. Repeat(8, new(30, 115, true), new(30, 50, true)), At(6, 45)])
     ];
 
     static ErgInterval At(int minutes, int percent) => new(minutes * 60, percent, true);
+
+    static IEnumerable<ErgInterval> Repeat(int count, params ErgInterval[] intervals) =>
+        Enumerable.Range(0, count).SelectMany(_ => intervals);
+
+    internal static bool IsValidPlan(ErgInterval[]? intervals) =>
+        intervals is { Length: > 0 and <= MaximumBlocks } &&
+        intervals.All(block => block?.IsValid == true) && intervals.Sum(block => block.Seconds) <= MaximumDurationSeconds;
 }
 
-internal sealed record ErgPreferences(int Ftp, ErgInterval[] CustomIntervals)
+internal sealed record ErgPreferences(int Ftp, ErgInterval[] CustomIntervals, ErgWorkout[]? SavedWorkouts = null)
 {
     static string PathName => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SuitoRide", "erg.json");
 
@@ -55,10 +69,15 @@ internal sealed record ErgPreferences(int Ftp, ErgInterval[] CustomIntervals)
         try
         {
             if (File.Exists(PathName) && JsonSerializer.Deserialize<ErgPreferences>(File.ReadAllText(PathName)) is { } saved &&
-                saved.Ftp is >= 1 and <= 1000 && saved.CustomIntervals is { Length: > 0 and <= ErgWorkout.MaximumBlocks } &&
-                saved.CustomIntervals.All(block => block?.IsValid == true) &&
-                saved.CustomIntervals.Sum(block => block.Seconds) <= ErgWorkout.MaximumDurationSeconds)
-                return saved;
+                saved.Ftp is >= 1 and <= 1000 && ErgWorkout.IsValidPlan(saved.CustomIntervals))
+            {
+                var workouts = (saved.SavedWorkouts ?? [])
+                    .Where(workout => workout?.Name is { Length: > 0 and <= ErgWorkout.MaximumNameLength } &&
+                        !string.IsNullOrWhiteSpace(workout.Name) && ErgWorkout.IsValidPlan(workout.Intervals))
+                    .DistinctBy(workout => workout.Name, StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
+                return saved with { SavedWorkouts = workouts };
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
         return new(200, [new(300, 55, true)]);

@@ -19,6 +19,7 @@ public partial class MainWindow
             if (update == null && installed == null)
                 throw new InvalidOperationException(UiText.Get("Veřejný balíček pro společnou instalaci není dostupný."));
 
+            if (update != null) AppUpdates.EnsureRuntime(update);
             string prompt = update == null
                 ? UiText.Format($"Spustit společnou instalaci Suito Ride {installed}?")
                 : UiText.Format($"Nainstalovat Suito Ride {update.Version} do Program Files pro všechny účty Windows? Windows požádá o oprávnění správce.");
@@ -30,7 +31,7 @@ public partial class MainWindow
 
             installingUpdate = true;
             StartButton.IsEnabled = DemoButton.IsEnabled = false;
-            if (update != null) await MachineUpdates.StartAsync(update.Version);
+            if (update != null) await MachineUpdates.StartAsync(update);
             else MachineUpdates.OpenInstalled();
             installingUpdate = false;
             Close();

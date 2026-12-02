@@ -22,6 +22,7 @@ internal static class AppUpdates
     internal sealed record Update(Version Version, Uri Download, long Bytes, string Sha256)
     {
         public Uri? ApiDownload { get; init; }
+        public bool RequiresDesktopRuntime { get; init; }
     }
     internal sealed class GitHubAccessException : Exception { }
     static string TokenPath => Path.Combine(
@@ -68,6 +69,7 @@ internal static class AppUpdates
             RuntimeInformation.OSArchitecture != Architecture.Arm64)
             throw new InvalidOperationException(UiText.Get("Pro tento počítač je potřeba ruční aktualizace z GitHubu."));
 
+        bool requiresDesktopRuntime = Normalize(version) >= new Version(0, 3, 9);
         string name = $"SuitoRide-{tag}-win-x64.zip";
         string expectedUrl = $"{GitHub}/releases/download/{tag}/{name}";
         foreach (var asset in release.GetProperty("assets").EnumerateArray())
@@ -83,7 +85,7 @@ internal static class AppUpdates
                 digest.Length != 71 || !digest[7..].All(Uri.IsHexDigit))
                 break;
 
-            var update = new Update(version, new Uri(expectedUrl), size, digest[7..]);
+            var update = new Update(version, new Uri(expectedUrl), size, digest[7..]) { RequiresDesktopRuntime = requiresDesktopRuntime };
             if (asset.TryGetProperty("id", out var assetId) && assetId.TryGetInt64(out long id) && id > 0)
                 update = update with { ApiDownload = new Uri($"{GitHubApi}/releases/assets/{id}") };
             return update;
@@ -91,8 +93,39 @@ internal static class AppUpdates
         throw new InvalidOperationException(UiText.Format($"Verze {version} je na GitHubu, ale chybí ověřitelný ZIP pro Windows x64."));
     }
 
+    internal static bool IsArm64 => RuntimeInformation.OSArchitecture == Architecture.Arm64;
+
+    static string DesktopRuntimeRoot
+    {
+        get
+        {
+            string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "dotnet");
+            return IsArm64 ? Path.Combine(root, "x64") : root;
+        }
+    }
+
+    internal static bool HasDesktopRuntime(string root) =>
+        File.Exists(Path.Combine(root, "dotnet.exe")) &&
+        HasNet10(root, "Microsoft.NETCore.App", "coreclr.dll") &&
+        HasNet10(root, "Microsoft.WindowsDesktop.App", "PresentationFramework.dll");
+
+    static bool HasNet10(string root, string framework, string requiredFile)
+    {
+        string shared = Path.Combine(root, "shared", framework);
+        return Directory.Exists(shared) && Directory.EnumerateDirectories(shared).Any(path =>
+            Version.TryParse(Path.GetFileName(path), out var version) && version.Major == 10 && version.Minor == 0 &&
+            File.Exists(Path.Combine(path, requiredFile)));
+    }
+
+    internal static void EnsureRuntime(Update update)
+    {
+        if (update.RequiresDesktopRuntime && !HasDesktopRuntime(DesktopRuntimeRoot))
+            throw new InvalidOperationException(UiText.Get("Pro aktualizaci nainstaluj Microsoft .NET 10 Desktop Runtime (x64) a zkus to znovu."));
+    }
+
     public static async Task InstallAsync(Update update, string? token = null)
     {
+        EnsureRuntime(update);
         if (!string.Equals(Path.GetFileName(Environment.ProcessPath), "SuitoRide.exe", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException(UiText.Get("Pro tento počítač je potřeba ruční aktualizace z GitHubu."));
 

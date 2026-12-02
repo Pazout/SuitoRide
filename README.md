@@ -6,14 +6,16 @@ Suito Ride je aplikace pro Windows pro jízdu po GPX trase na chytrém cyklotren
 
 ## Stažení a první jízda
 
-1. Na stránce [Releases](https://github.com/Pazout/SuitoRide/releases/latest) stáhni ZIP pro Windows x64, rozbal celý obsah do jedné složky a spusť SuitoRide.exe. ZIP obsahuje potřebný .NET runtime. Pro mapy je potřeba Microsoft Edge WebView2 Runtime a připojení k internetu. S připojeným vedlejším monitorem se aplikace otevře maximalizovaná na něm.
+1. Na stránce [Releases](https://github.com/Pazout/SuitoRide/releases/latest) stáhni ZIP pro Windows x64, rozbal celý obsah do jedné složky a spusť SuitoRide.exe. ZIP vyžaduje [Microsoft .NET 10 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/10.0). Pro mapy je potřeba Microsoft Edge WebView2 Runtime a připojení k internetu. S připojeným vedlejším monitorem se aplikace otevře maximalizovaná na něm. Pokud spouštíš server společné jízdy, doinstaluj na hostitelském počítači také ASP.NET Core Runtime 10 x64.
 2. Načti GPX s nadmořskou výškou u každého bodu a jedním souvislým úsekem. Pro vyzkoušení je v repozitáři ukazka.gpx. Katalog zobrazuje trasy z vybrané složky a počty jejich dokončení. GPX se načte hned po výběru v katalogu. Poslední použitý GPX se při spuštění obnoví, pokud je soubor stále dostupný.
 3. Ukázkovou jízdu můžeš spustit bez trenažéru. Pro skutečnou jízdu zapni Bluetooth a v dialogu **Trenažér** vyhledej a připoj vybrané zařízení. Aplikace si zapamatuje poslední úspěšně připojený trenažér a při příštím spuštění ho zkusí vyhledat a připojit.
 4. Ukázková jízda začne okamžitě. Před skutečnou jízdou se můžeš rozjet. Pětisekundový odpočet začne při rychlosti nad 15 km/h a kladné kadenci. Když rychlost nebo kadence klesne na nulu, vrátíš se k rozjetí. Přípravu lze zrušit klávesou Escape nebo tlačítkem v okně.
 
+Pro aktualizaci z verze 0.3.8 nebo starší nejdřív nainstaluj .NET 10 Desktop Runtime x64, pokud ho ještě nemáš. Pak můžeš aktualizaci spustit přímo z aplikace. Od verze 0.3.9 aplikace ověří runtime před instalací aktualizace.
+
 ## Intervalový trénink ERG
 
-V hlavním okně otevři **Intervalový trénink ERG**, nastav FTP a vyber Lehká vytrvalost, Sweet spot, Krátké intenzivní intervaly nebo Vlastní trénink. Vlastní plán zadávej po řádcích, například `3:30` a `90 %` nebo `180 W`. FTP a vlastní plán můžeš uložit do svého profilu. Pro start stačí připojit trenažér s ovládáním výkonu přes FTMS a začít šlapat. Po pětisekundovém odpočtu se cíle řídí časem jednotlivých intervalů. Před koncem každého intervalu zazní krátké tiky na 3, 2 a 1. Přechod do dalšího intervalu ohlásí delší tón a konec tréninku vítězný zvuk.
+V hlavním okně otevři **Intervalový trénink ERG**, nastav FTP a vyber předvolbu ze sedmi tréninků nebo **Vlastní trénink**. Vlastní plán zadávej po řádcích, například `3:30` a `90 %` nebo `180 W`. FTP a vlastní plán můžeš uložit do svého profilu. Pro uložení samostatné předvolby vyplň **Název tréninku** a klikni na **Uložit nastavení**. Pro start stačí připojit trenažér s ovládáním výkonu přes FTMS a začít šlapat. Po pětisekundovém odpočtu se cíle řídí časem jednotlivých intervalů. Před koncem každého intervalu zazní krátké tiky na 3, 2 a 1. Přechod do dalšího intervalu ohlásí delší tón a konec tréninku vítězný zvuk.
 
 Obrazovka ukazuje plán, skutečný výkon, zbývající čas, kadenci a při připojených senzorech také tep a převod SRAM. Když pět sekund nepřicházejí údaje o šlapání, aplikace trénink ukončí a pošle pokyn k zastavení, pokud je trenažér připojený. ERG funguje bez GPX a ukládá se do historie jako indoor cyklistika včetně dostupné telemetrie. FIT obsahuje odjeté intervaly jako kola a jejich souhrny v poznámkách ke krokům tréninku. Při odesílání na Stravu se stejný souhrn předvyplní do editovatelného popisu.
 

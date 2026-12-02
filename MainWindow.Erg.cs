@@ -80,7 +80,7 @@ public partial class MainWindow
         if (failure != null) ShowRideStartIssue(failure);
         if (plan == null || cancellation.IsCancellationRequested || !IsVisible || control is not { } trainerControl) return;
 
-        string name = UiText.Get(rampTest ? "Test FTP" : choice.Workout.Name);
+        string name = rampTest ? UiText.Get("Test FTP") : choice.Workout.Name;
         var live = new ErgLiveWindow(name, plan) { Owner = this };
         ergRunning = true;
         RoutedEventHandler? loaded = null;
