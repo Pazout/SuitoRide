@@ -17,6 +17,8 @@ internal sealed class ErgLiveWindow : SuitoDialog
     readonly ErgChart chart;
     readonly ErgPowerLane powerLane = new() { Height = 38, Margin = new Thickness(0, 6, 0, 0) };
     readonly TextBlock powerLaneTitle, powerLaneResult;
+    readonly TextBlock workoutElapsed, workoutRemaining;
+    readonly int workoutDuration;
     readonly ActionButton stop = new(ButtonIcons.Stop, "Zastavit");
     readonly ActionButton close = new(ButtonIcons.Close, "Zavřít") { Visibility = Visibility.Collapsed, IsCancel = true };
     public bool Active { get; private set; } = true;
@@ -29,7 +31,7 @@ internal sealed class ErgLiveWindow : SuitoDialog
         Width = 1000;
         Height = 680;
         MinWidth = 460;
-        MinHeight = 540;
+        MinHeight = 564;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         var layout = new DockPanel { Margin = new Thickness(22) };
@@ -37,11 +39,22 @@ internal sealed class ErgLiveWindow : SuitoDialog
         header.Children.Add(new TextBlock { Text = name, FontSize = 26, FontWeight = FontWeights.SemiBold });
         interval = new TextBlock { FontSize = 16, Foreground = Brushes.LightSteelBlue, Margin = new Thickness(0, 4, 0, 6) };
         header.Children.Add(interval);
+        workoutDuration = plan.Sum(block => block.Seconds);
         var primary = new UniformGrid { Columns = 3, Width = 720 };
         target = AddMetric(primary, "Cílový výkon", 52, Color.FromRgb(116, 216, 255));
         actual = AddMetric(primary, "Skutečný výkon", 52, Color.FromRgb(255, 207, 100));
         remaining = AddMetric(primary, "Do konce intervalu", 52, Colors.White);
         header.Children.Add(new Viewbox { StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Stretch, Child = primary });
+        var workoutTimes = new UniformGrid { Columns = 2, Width = 600, Margin = new Thickness(0, 0, 0, 6) };
+        workoutElapsed = new TextBlock { Foreground = Brushes.LightSteelBlue, FontSize = 17, TextAlignment = TextAlignment.Center };
+        workoutRemaining = new TextBlock { Foreground = Brushes.LightSteelBlue, FontSize = 17, TextAlignment = TextAlignment.Center };
+        Typography.SetNumeralAlignment(workoutElapsed, FontNumeralAlignment.Tabular);
+        Typography.SetNumeralAlignment(workoutRemaining, FontNumeralAlignment.Tabular);
+        workoutTimes.Children.Add(workoutElapsed);
+        workoutTimes.Children.Add(workoutRemaining);
+        header.Children.Add(new Viewbox { StretchDirection = StretchDirection.DownOnly, Child = workoutTimes });
+        SetWorkoutTimes(0);
+
         average = new TextBlock
         {
             Text = "—", Foreground = ErgChart.AverageBrush, TextAlignment = TextAlignment.Center,
@@ -145,8 +158,20 @@ internal sealed class ErgLiveWindow : SuitoDialog
         average.Text = averageWatts is double mean
             ? UiText.Format($"Průměr intervalu: {mean:F0} W ({(mean - plan[index].Watts):+0;-0;0} W od cíle)")
             : "—";
+        SetWorkoutTimes(elapsed);
         chart.Update(index, elapsed, watts, averageWatts, sample);
     }
+
+    void SetWorkoutTimes(double elapsed)
+    {
+        int seconds = (int)Math.Clamp(Math.Floor(elapsed), 0, workoutDuration);
+        workoutElapsed.Text = UiText.Format($"Čas tréninku: {FormatWorkoutTime(seconds)}");
+        workoutRemaining.Text = UiText.Format($"Do konce tréninku: {FormatWorkoutTime(workoutDuration - seconds)}");
+    }
+
+    static string FormatWorkoutTime(int seconds) => seconds >= 3600
+        ? $"{seconds / 3600}:{seconds / 60 % 60:00}:{seconds % 60:00}"
+        : $"{seconds / 60}:{seconds % 60:00}";
 
     public void ShowPowerLane(double targetWatts, double? smoothedWatts)
     {

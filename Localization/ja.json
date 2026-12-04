@@ -1,4 +1,6 @@
 {
+  "Čas tréninku: {0}": "トレーニング経過時間：{0}",
+  "Do konce tréninku: {0}": "トレーニング残り時間：{0}",
   "Pro aktualizaci nainstaluj Microsoft .NET 10 Desktop Runtime (x64) a zkus to znovu.": "Microsoft .NET 10 Desktop Runtime (x64) をインストールしてから、更新を再試行してください。",
   "Tempo 3 × 8 min": "テンポ 3 × 8 分",
   "Práh 2 × 20 min": "閾値 2 × 20 分",
