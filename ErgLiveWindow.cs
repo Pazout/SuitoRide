@@ -15,7 +15,7 @@ internal sealed class ErgLiveWindow : SuitoDialog
     readonly TextBlock target, actual, remaining, cadence, heart, interval, average, next, status;
     readonly RunGear gear = new();
     readonly ErgChart chart;
-    readonly ErgPowerLane powerLane = new() { Height = 30 };
+    readonly ErgPowerLane powerLane = new() { Height = 38, Margin = new Thickness(0, 6, 0, 0) };
     readonly TextBlock powerLaneTitle, powerLaneResult;
     readonly ActionButton stop = new(ButtonIcons.Stop, "Zastavit");
     readonly ActionButton close = new(ButtonIcons.Close, "Zavřít") { Visibility = Visibility.Collapsed, IsCancel = true };
