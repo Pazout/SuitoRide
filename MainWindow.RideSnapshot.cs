@@ -1,6 +1,5 @@
 using Microsoft.Web.WebView2.Core;
 using System.IO;
-using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -120,31 +119,22 @@ public partial class MainWindow
         return output.ToArray();
     }
 
-    internal static string SnapshotFileName(string routeName)
-    {
-        var invalid = Path.GetInvalidFileNameChars();
-        string name = new string(routeName.Select(ch => Array.IndexOf(invalid, ch) >= 0 ? '_' : ch).ToArray()).Trim(' ', '.');
-        const int maxLength = 100;
-        if (name.Length > maxLength)
-            name = name[..(char.IsHighSurrogate(name[maxLength - 1]) ? maxLength - 1 : maxLength)].TrimEnd(' ', '.');
-        if (name.Length == 0) name = "snapshot";
-
-        string firstPart = name.Split('.', 2)[0].TrimEnd(' ');
-        if (Regex.IsMatch(firstPart, "^(CON|PRN|AUX|NUL|CONIN\\$|CONOUT\\$|(COM|LPT)[1-9¹²³])$",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
-            name = "_" + name;
-
-        return name + ".png";
-    }
-
-    async Task SaveRideSnapshotAsync(Task<byte[]?> snapshot, RideRecord ride)
+    async Task SaveRideSnapshotAsync(Task<byte[]?> snapshot, RideRecord ride, string? archivedFit)
     {
         try
         {
             if (await snapshot is not { } bytes) return;
-            string folder = historyStore.PhotoFolder(ride.Id);
-            Directory.CreateDirectory(folder);
-            await File.WriteAllBytesAsync(Path.Combine(folder, SnapshotFileName(ride.RouteName)), bytes);
+            try
+            {
+                string folder = historyStore.PhotoFolder(ride.Id);
+                Directory.CreateDirectory(folder);
+                await File.WriteAllBytesAsync(Path.Combine(folder, RideHistoryStore.SnapshotFileName(ride.RouteName)), bytes);
+            }
+            finally
+            {
+                if (archivedFit != null)
+                    await Task.Run(() => RideArchive.SaveSnapshot(archivedFit, bytes));
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

@@ -37,7 +37,7 @@ public partial class MainWindow : Window
     bool riding,demo,ticking;
     readonly Stopwatch rideClock=new();
     double rideStartDistance;
-    public MainWindow(){InitializeComponent();SharedInstallButton.Visibility=MachineUpdates.IsSharedInstallation?Visibility.Collapsed:Visibility.Visible;InitializeProfileLegend();Language=System.Windows.Markup.XmlLanguage.GetLanguage(CultureInfo.CurrentCulture.IetfLanguageTag);Title=$"Suito Ride {typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "0.1.0"}";timer.Tick+=Tick;Closing+=HandleClosing;Loaded+=(_,_)=>{PlaceOnSecondaryMonitor();InitializeHeartRate();InitializeSram();RestoreRiderName();RestoreCadenceDrivetrain();InitMap();RestoreCatalog();RestoreRouteSmoothing();RestoreLastRoute();RestorePanoramaSpacing();AutoStartPanorama();trainerRestoreTask=RestoreTrainerAsync();StartHeartRateRestore();};Closed+=(_,_)=>{ResetStreetPhoto();sharedRide?.Shutdown();trainerConnection?.Cancel();StopPeripheralSearch();heartRateAttempt?.Cancel();DisconnectHeartRate();StopSramRead();StopSramGear();DisconnectCore();};}
+    public MainWindow(){InitializeComponent();SharedInstallButton.Visibility=MachineUpdates.IsSharedInstallation?Visibility.Collapsed:Visibility.Visible;InitializeProfileLegend();Language=System.Windows.Markup.XmlLanguage.GetLanguage(CultureInfo.CurrentCulture.IetfLanguageTag);Title=$"Suito Ride {typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "0.1.0"}";timer.Tick+=Tick;Closing+=HandleClosing;Loaded+=(_,_)=>{PlaceOnSecondaryMonitor();InitializeHeartRate();InitializeSram();RestoreRiderName();RestoreCadenceDrivetrain();InitMap();RestoreCatalog();RestoreRouteSmoothing();RestoreLastRoute();RestorePanoramaSpacing();AutoStartPanorama();trainerRestoreTask=RestoreTrainerAsync();StartHeartRateRestore();};Closed+=(_,_)=>{ResetStreetPhoto();sharedRide?.Shutdown();trainerConnection?.Cancel();StopPeripheralSearch();heartRateAttempt?.Cancel();DisconnectHeartRate();StopSramRead();StopSramFrontBattery();StopSramGear();DisconnectCore();};}
     bool installingUpdate;
     async void CheckForUpdates(object sender,RoutedEventArgs e)
     {
@@ -1120,16 +1120,18 @@ public partial class MainWindow : Window
             ridePhotoSaves = Task.WhenAll(ridePhotoSaves, SaveRidePhotosAsync(photos, ride.Id));
         var snapshot=pendingRideSnapshot;
         pendingRideSnapshot=null;
-        if (snapshot != null)
-            ridePhotoSaves = Task.WhenAll(ridePhotoSaves, SaveRideSnapshotAsync(snapshot, ride));
+        string? archivedFit = null;
         try
         {
-            if (rideArchive.Export(ride)) status += " " + UiText.Get("Kopie FIT uložena do zvolené složky.");
+            archivedFit = rideArchive.Export(ride);
+            if (archivedFit != null) status += " " + UiText.Get("Kopie FIT uložena do zvolené složky.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             status += " " + UiText.Get("Kopii FIT se nepodařilo uložit: ") + ex.Message;
         }
+        if (snapshot != null)
+            ridePhotoSaves = Task.WhenAll(ridePhotoSaves, SaveRideSnapshotAsync(snapshot, ride, archivedFit));
         QueueStravaUpload(ride);
         return status;
     }

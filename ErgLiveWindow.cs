@@ -19,6 +19,8 @@ internal sealed class ErgLiveWindow : SuitoDialog
     readonly TextBlock powerLaneTitle;
     readonly TextBlock workoutElapsed, workoutRemaining;
     readonly int workoutDuration;
+    readonly ActionButton resume = new(ButtonIcons.Play, "Pokračovat") { Visibility = Visibility.Collapsed };
+    TaskCompletionSource? resumeRequest;
     readonly ActionButton stop = new(ButtonIcons.Stop, "Zastavit");
     readonly ActionButton close = new(ButtonIcons.Close, "Zavřít") { Visibility = Visibility.Collapsed, IsCancel = true };
     public bool Active { get; private set; } = true;
@@ -82,13 +84,19 @@ internal sealed class ErgLiveWindow : SuitoDialog
         footer.Children.Add(secondary);
         var actions = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
-        foreach (var button in new[] { stop, close })
+        foreach (var button in new[] { resume, stop, close })
         {
             button.SetResourceReference(StyleProperty, "HighContrastButton");
             button.Padding = new Thickness(16, 8, 16, 8);
             buttons.Children.Add(button);
         }
         stop.Background = new SolidColorBrush(Color.FromRgb(138, 39, 52));
+        resume.Margin = new Thickness(0, 0, 8, 0);
+        resume.Click += (_, _) =>
+        {
+            resume.IsEnabled = false;
+            resumeRequest?.TrySetResult();
+        };
         stop.Click += (_, _) => RequestStop();
         close.Click += (_, _) => Close();
         AddDock(actions, buttons, Dock.Right);
@@ -178,8 +186,29 @@ internal sealed class ErgLiveWindow : SuitoDialog
     {
         if (!stop.IsEnabled) return;
         stop.IsEnabled = false;
+        resume.IsEnabled = false;
         status.Text = UiText.Get("Zastavuji trénink…");
         StopRequested?.Invoke();
+    }
+
+    public Task WaitForResumeAsync(string message, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        resumeRequest = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        status.Text = message;
+        stop.Content = UiText.Get("Ukončit trénink");
+        resume.Visibility = Visibility.Visible;
+        resume.IsEnabled = true;
+        resume.Focus();
+        return resumeRequest.Task.WaitAsync(token);
+    }
+
+    public void ResumeWorkout()
+    {
+        resumeRequest = null;
+        resume.Visibility = Visibility.Collapsed;
+        stop.Content = UiText.Get("Zastavit");
+        status.Text = UiText.Get("Trénink pokračuje.");
     }
 
     public void SetStatus(string text) => status.Text = text;
@@ -188,6 +217,8 @@ internal sealed class ErgLiveWindow : SuitoDialog
     {
         Active = false;
         status.Text = text;
+        resumeRequest = null;
+        resume.Visibility = Visibility.Collapsed;
         stop.Visibility = Visibility.Collapsed;
         close.Visibility = Visibility.Visible;
         if (CloseAfterStop) Close();

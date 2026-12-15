@@ -172,6 +172,14 @@ internal sealed class HistoryWindow : SuitoDialog
         {
             File.WriteAllBytes(dialog.FileName, fit ? FitExporter.Create(ride) : TcxExporter.Create(ride));
             status.Text = UiText.Get(fit ? "Soubor FIT byl uložen." : "Soubor TCX byl uložen.");
+            if (fit && store.FindSnapshot(ride) is { } snapshot)
+            {
+                try { RideArchive.SaveSnapshot(dialog.FileName, File.ReadAllBytes(snapshot), overwrite: true); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    status.Text += " " + UiText.Get("Snímek z jízdy se nepodařilo uložit.");
+                }
+            }
         }
         catch (Exception ex)
         {

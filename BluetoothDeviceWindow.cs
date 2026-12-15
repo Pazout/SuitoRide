@@ -30,7 +30,8 @@ internal sealed class BluetoothDeviceWindow : SuitoDialog
 
     public BluetoothDeviceWindow(string title,string scanLabel,string scanningMessage,string emptyMessage,
         string selectionMessage,string scanErrorMessage,string connectingMessage,Guid? serviceFilter=null,
-        BluetoothDeviceChoice? selected=null,string? namePrefix=null,string? pairLabel=null)
+        BluetoothDeviceChoice? selected=null,string? namePrefix=null,string? pairLabel=null,
+        string? extraLabel=null,Action? extraAction=null)
     {
         Title=UiText.Get(title);
         this.serviceFilter=serviceFilter;
@@ -81,6 +82,8 @@ internal sealed class BluetoothDeviceWindow : SuitoDialog
             };
             actions.Children.Add(pair);
         }
+        if (extraLabel != null && extraAction != null)
+            actions.Children.Add(AddButton(ButtonIcons.Battery, extraLabel, () => { StopScan(); extraAction(); }, prompt: true));
         panel.Children.Add(actions);
         panel.Children.Add(status);
         Content=panel;
@@ -96,9 +99,9 @@ internal sealed class BluetoothDeviceWindow : SuitoDialog
         Loaded+=(_,_)=>{if(!connected&&!connecting&&selected==null)StartScan();};
         Closed+=(_,_)=>StopScan();
 
-        Button AddButton(System.Windows.Media.Geometry icon,string label,Action action)
+        Button AddButton(System.Windows.Media.Geometry icon,string label,Action action,bool prompt=false)
         {
-            var button=new ActionButton(icon, label) { Margin=new Thickness(0,0,6,4), Padding=new Thickness(9,5,9,5) };
+            var button=new ActionButton(icon, label, prompt) { Margin=new Thickness(0,0,6,4), Padding=new Thickness(9,5,9,5) };
             button.Click+=(_,_)=>action();
             actions.Children.Add(button);
             return button;

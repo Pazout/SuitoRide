@@ -12,6 +12,14 @@ internal sealed class FtpRampTest
 
     public bool StopPending => stoppedSince.HasValue;
 
+    public void ClearCurrentEffort()
+    {
+        previous = null;
+        window.Clear();
+        wattSeconds = 0;
+        lastPedalObservation = stoppedSince = null;
+    }
+
     public bool ObservePedaling(DateTime now, DateTime powerAt, double? power, DateTime cadenceAt, double? cadence)
     {
         // Prefer power because the flywheel and estimated cadence can stay above zero while coasting.

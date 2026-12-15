@@ -11,14 +11,17 @@ internal sealed record RideIntervalSummary(
 
     public string Describe(int number)
     {
-        string duration = Duration + 0.05 < Interval.PlannedSeconds
-            ? $"{Duration:F1}/{Interval.PlannedSeconds} s"
-            : $"{Duration:F1} s";
+        long seconds = (long)Math.Round(Duration, MidpointRounding.AwayFromZero);
+        string duration = FormatDuration(seconds);
+        if (seconds < Interval.PlannedSeconds)
+            duration += " / " + FormatDuration(Interval.PlannedSeconds);
         string text = $"{number}. {duration} @ {Interval.TargetWatts} W";
         if (AveragePower is double watts) text += $" · Ø {Math.Round(watts, MidpointRounding.AwayFromZero):F0} W";
         if (AverageHeartRate is double bpm) text += $" · Ø {Math.Round(bpm, MidpointRounding.AwayFromZero):F0} bpm (max {MaxHeartRate} bpm)";
         return text;
     }
+
+    static string FormatDuration(long seconds) => $"{seconds / 60} min {seconds % 60} s";
 
     public static RideIntervalSummary[] Build(RideRecord ride)
     {

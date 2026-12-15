@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace SuitoRide;
 
@@ -46,6 +47,8 @@ internal sealed class RideSession
         this.trainerName = trainerName;
     }
     public double ElapsedSeconds => clock.Elapsed.TotalSeconds;
+    public void Pause() => clock.Stop();
+    public void Resume() => clock.Start();
     public double? AveragePowerWatts => powerSeconds > 0 ? powerSum / powerSeconds : null;
 
     public void AddPower(double watts, double seconds)
@@ -70,6 +73,32 @@ internal sealed class RideHistoryStore
     public RideHistoryStore(string? directory = null) => folder = directory ?? Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SuitoRide", "rides");
     public string PhotoFolder(Guid rideId) => Path.Combine(folder, rideId.ToString("N") + "-photos");
+
+    internal static string SnapshotFileName(string routeName)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        string name = new string(routeName.Select(ch => Array.IndexOf(invalid, ch) >= 0 ? '_' : ch).ToArray()).Trim(' ', '.');
+        const int maxLength = 100;
+        if (name.Length > maxLength)
+            name = name[..(char.IsHighSurrogate(name[maxLength - 1]) ? maxLength - 1 : maxLength)].TrimEnd(' ', '.');
+        if (name.Length == 0) name = "snapshot";
+
+        string firstPart = name.Split('.', 2)[0].TrimEnd(' ');
+        if (Regex.IsMatch(firstPart, "^(CON|PRN|AUX|NUL|CONIN\\$|CONOUT\\$|(COM|LPT)[1-9¹²³])$",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            name = "_" + name;
+
+        return name + ".png";
+    }
+
+    public string? FindSnapshot(RideRecord ride)
+    {
+        string photos = PhotoFolder(ride.Id);
+        string current = Path.Combine(photos, SnapshotFileName(ride.RouteName));
+        if (File.Exists(current)) return current;
+        string legacy = Path.Combine(photos, "midpoint.png");
+        return File.Exists(legacy) ? legacy : null;
+    }
 
     public void Save(RideRecord ride)
     {

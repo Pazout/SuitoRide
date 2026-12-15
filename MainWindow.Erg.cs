@@ -136,7 +136,6 @@ public partial class MainWindow
         var intervals = new List<RideInterval>(plan.Length);
         double snapshotAt = plan.Sum(block => block.Seconds) * (2d / 3);
         Task<byte[]?>? workoutSnapshot = null;
-        var total = Stopwatch.StartNew();
         double coveredMeters = 0;
         double lastSample = 0;
         double lastMoving = 0;
@@ -164,7 +163,6 @@ public partial class MainWindow
                 if (workout == null)
                 {
                     workout = new RideSession(name, 0, null, trainerName: ConnectedTrainerName());
-                    total.Restart();
                     StartRidePeripheralSearch();
                     live.SetStatus(UiText.Get("Jízda zahájena."));
                 }
@@ -182,7 +180,7 @@ public partial class MainWindow
                     token.ThrowIfCancellationRequested();
                     EnsureConnection();
                     var now = DateTime.UtcNow;
-                    double seconds = total.Elapsed.TotalSeconds;
+                    double seconds = workout.ElapsedSeconds;
                     double? actual = now - powerReceived <= ErgTelemetryTimeout ? currentPower : null;
                     double? newPower = null;
                     if (actual is double measuredPower && powerReceived > lastIntervalPower)
@@ -199,10 +197,22 @@ public partial class MainWindow
                         reachedLimit = true;
                         break;
                     }
-                    if ((actual > 0 || cadence > 0) && speed > 0)
-                        lastMoving = Math.Max(lastMoving, seconds - Math.Max(0, (now - lastData).TotalSeconds));
+                    if (LastErgPedalSignal(now, powerReceived, actual, cadenceReceived, currentCadence) is { } signal)
+                        lastMoving = Math.Max(lastMoving, seconds - (now - signal).TotalSeconds);
                     if (seconds - lastMoving >= ErgTelemetryTimeout.TotalSeconds)
-                        throw new InvalidOperationException(UiText.Get("Trénink zastaven po pěti sekundách bez šlapání nebo čerstvých údajů."));
+                    {
+                        interval.Stop();
+                        workout.Pause();
+                        live.ShowPowerLane(block.Watts, null);
+                        rampTest?.ClearCurrentEffort();
+                        await WaitForErgResumeAsync(block.Watts);
+                        lastMoving = lastSample = workout.ElapsedSeconds;
+                        lastIntervalPower = DateTime.UtcNow;
+                        powerLane = new ErgPowerLaneSmoothing();
+                        workout.Resume();
+                        interval.Start();
+                        continue;
+                    }
                     if (rampTest != null && powerReceived >= rampStarted && HasFreshRampTelemetry(now) && actual is double rampWatts)
                         rampTest.AddPower((powerReceived - rampStarted).TotalSeconds, rampWatts);
 
@@ -285,11 +295,59 @@ public partial class MainWindow
             live.Finish(text);
         }
 
+        async Task WaitForErgResumeAsync(short targetWatts)
+        {
+            string message = UiText.Get("Trénink pozastaven. Chybí údaje o šlapání.");
+            live.SetStatus(message);
+            bool trainerPaused = false;
+            try
+            {
+                await SendErgCommand([8, 2], token);
+                trainerPaused = true;
+            }
+            catch (Exception) when (!token.IsCancellationRequested)
+            {
+                message += " " + UiText.Get("Trenažér pauzu nepotvrdil.");
+            }
+
+            while (true)
+            {
+                await live.WaitForResumeAsync(message, token);
+                try
+                {
+                    token.ThrowIfCancellationRequested();
+                    EnsureConnection();
+                    if (trainerPaused)
+                    {
+                        await SendErgCommand([7], token);
+                        trainerPaused = false;
+                    }
+                    await SendErgCommand(ErgPowerRange.TargetCommand(targetWatts), token);
+                    token.ThrowIfCancellationRequested();
+                    live.ResumeWorkout();
+                    return;
+                }
+                catch (Exception ex) when (!token.IsCancellationRequested)
+                {
+                    message = UiText.Get("Trénink se nepodařilo obnovit.") + " " + ex.Message;
+                }
+            }
+        }
+
         void EnsureConnection()
         {
             if (!TrainerIsConnected || !ReferenceEquals(control, trainerControl))
                 throw new InvalidOperationException(UiText.Get("Trenažér není připojen."));
         }
+    }
+
+    internal static DateTime? LastErgPedalSignal(DateTime now, DateTime powerAt, double? power,
+        DateTime cadenceAt, double? cadence)
+    {
+        bool freshPower = power > 0 && now - powerAt >= TimeSpan.Zero && now - powerAt <= ErgTelemetryTimeout;
+        bool freshCadence = cadence > 0 && now - cadenceAt >= TimeSpan.Zero && now - cadenceAt <= ErgTelemetryTimeout;
+        if (freshPower && (!freshCadence || powerAt >= cadenceAt)) return powerAt;
+        return freshCadence ? cadenceAt : null;
     }
 
     bool HasFreshRampTelemetry(DateTime now) =>
@@ -316,9 +374,10 @@ public partial class MainWindow
         }
     }
 
-    async Task SendErgCommand(byte[] bytes)
+    async Task SendErgCommand(byte[] bytes, CancellationToken token = default)
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(8));
         await Command(bytes, timeout.Token);
     }
 }
