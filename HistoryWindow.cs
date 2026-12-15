@@ -189,7 +189,7 @@ internal sealed class HistoryWindow : SuitoDialog
         try
         {
             if (!Directory.Exists(folder) ||
-                (!File.Exists(Path.Combine(folder, "midpoint.png")) && !Directory.EnumerateFiles(folder, "*.jpg").Any()))
+                (!Directory.EnumerateFiles(folder, "*.png").Any() && !Directory.EnumerateFiles(folder, "*.jpg").Any()))
             {
                 status.Text = UiText.Get("Tato jízda nemá uložené fotky z trasy.");
                 return;

@@ -1121,7 +1121,7 @@ public partial class MainWindow : Window
         var snapshot=pendingRideSnapshot;
         pendingRideSnapshot=null;
         if (snapshot != null)
-            ridePhotoSaves = Task.WhenAll(ridePhotoSaves, SaveRideSnapshotAsync(snapshot, ride.Id));
+            ridePhotoSaves = Task.WhenAll(ridePhotoSaves, SaveRideSnapshotAsync(snapshot, ride));
         try
         {
             if (rideArchive.Export(ride)) status += " " + UiText.Get("Kopie FIT uložena do zvolené složky.");
