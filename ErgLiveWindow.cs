@@ -16,7 +16,7 @@ internal sealed class ErgLiveWindow : SuitoDialog
     readonly RunGear gear = new();
     readonly ErgChart chart;
     readonly ErgPowerLane powerLane = new() { Height = 38, Margin = new Thickness(0, 6, 0, 0) };
-    readonly TextBlock powerLaneTitle, powerLaneResult;
+    readonly TextBlock powerLaneTitle;
     readonly TextBlock workoutElapsed, workoutRemaining;
     readonly int workoutDuration;
     readonly ActionButton stop = new(ButtonIcons.Stop, "Zastavit");
@@ -68,13 +68,6 @@ internal sealed class ErgLiveWindow : SuitoDialog
         lanePanel.Children.Add(powerLaneTitle);
         AutomationProperties.SetName(powerLane, UiText.Get("Drž stopu"));
         lanePanel.Children.Add(powerLane);
-        powerLaneResult = new TextBlock
-        {
-            Text = " ", Foreground = Brushes.LightSteelBlue,
-            TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap
-        };
-        AutomationProperties.SetLiveSetting(powerLaneResult, AutomationLiveSetting.Polite);
-        lanePanel.Children.Add(powerLaneResult);
         header.Children.Add(lanePanel);
         AddDock(layout, header, Dock.Top);
 
@@ -175,17 +168,10 @@ internal sealed class ErgLiveWindow : SuitoDialog
 
     public void ShowPowerLane(double targetWatts, double? smoothedWatts)
     {
-        double lower = targetWatts * (1 - ErgPowerLaneScore.Tolerance);
-        double upper = targetWatts * (1 + ErgPowerLaneScore.Tolerance);
-        powerLaneTitle.Text = $"{UiText.Get("Drž stopu")} · {lower:0.##}–{upper:0.##} W";
+        double lower = targetWatts * (1 - ErgPowerLaneSmoothing.Tolerance);
+        double upper = targetWatts * (1 + ErgPowerLaneSmoothing.Tolerance);
+        powerLaneTitle.Text = $"{UiText.Get("Drž stopu")} · {lower:F0}–{upper:F0} W";
         powerLane.Update(targetWatts, smoothedWatts);
-    }
-
-    public void ShowPowerLaneResult(int index, ErgPowerLaneScore score)
-    {
-        int seconds = (int)Math.Floor(score.LongestStreakSeconds);
-        string streak = $"{seconds / 60}:{seconds % 60:00}";
-        powerLaneResult.Text = UiText.Format($"Interval {index + 1}: {score.PercentInBand:F0} % času v pásmu · nejdelší série {streak}");
     }
 
     void RequestStop()

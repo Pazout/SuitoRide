@@ -1,49 +1,25 @@
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 
 namespace SuitoRide;
 
-internal sealed class ErgPowerLaneScore(double target)
+internal sealed class ErgPowerLaneSmoothing
 {
     internal const double Tolerance = 0.05;
     const double WindowSeconds = 3;
     readonly Queue<(double Time, double Watts)> recent = new();
-    double elapsed;
-    double latestPowerTime;
-    double inBandSeconds;
-    double streak;
-    bool inBand;
-
     internal static bool IsInBand(double target, double watts) =>
         watts >= target * (1 - Tolerance) && watts <= target * (1 + Tolerance);
 
     public double? SmoothedWatts { get; private set; }
-    public double LongestStreakSeconds { get; private set; }
-    public double PercentInBand => elapsed > 0 ? 100 * inBandSeconds / elapsed : 0;
 
     public void Update(double seconds, double? newPower)
     {
-        if (inBand)
-        {
-            // Credit the time since the last update only while a reading is still in the rolling window.
-            double credited = Math.Max(0, Math.Min(seconds, latestPowerTime + WindowSeconds) - elapsed);
-            inBandSeconds += credited;
-            streak += credited;
-            LongestStreakSeconds = Math.Max(LongestStreakSeconds, streak);
-            if (seconds > latestPowerTime + WindowSeconds) streak = 0;
-        }
-        elapsed = seconds;
-
         while (recent.TryPeek(out var oldest) && oldest.Time <= seconds - WindowSeconds)
             recent.Dequeue();
-        if (newPower is double watts)
-        {
-            latestPowerTime = seconds;
-            recent.Enqueue((seconds, watts));
-        }
+        if (newPower is double watts) recent.Enqueue((seconds, watts));
         SmoothedWatts = recent.Count > 0 ? recent.Average(sample => sample.Watts) : null;
-        inBand = SmoothedWatts is double power && IsInBand(target, power);
-        if (!inBand) streak = 0;
     }
 }
 
@@ -54,13 +30,37 @@ internal sealed class ErgPowerLane : FrameworkElement
     static readonly Pen Target = Stroke(Brushes.White, 1.5);
     static readonly Pen RiderInBand = Stroke(ColorBrush(99, 238, 255), 1.8);
     static readonly Pen RiderOutside = Stroke(ColorBrush(255, 171, 75), 1.8);
-    double? relativePower;
+    static readonly DependencyProperty RiderPositionProperty = DependencyProperty.Register(
+        "RiderPosition", typeof(double), typeof(ErgPowerLane),
+        new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsRender));
+    double? nextPosition;
     bool riderInBand;
 
     public void Update(double target, double? smoothedWatts)
     {
-        relativePower = smoothedWatts / target - 1;
-        riderInBand = smoothedWatts is double watts && ErgPowerLaneScore.IsInBand(target, watts);
+        double? position = smoothedWatts is double watts
+            ? Math.Clamp((watts / target - 1) / DisplayRange, -1, 1)
+            : null;
+        bool inBand = smoothedWatts is double power && ErgPowerLaneSmoothing.IsInBand(target, power);
+        if (nextPosition == position && riderInBand == inBand) return;
+
+        double current = (double)GetValue(RiderPositionProperty);
+        bool hasPreviousPosition = nextPosition.HasValue;
+        nextPosition = position;
+        riderInBand = inBand;
+        if (position is double destination)
+        {
+            SetValue(RiderPositionProperty, destination);
+            if (hasPreviousPosition)
+            {
+                BeginAnimation(RiderPositionProperty, new DoubleAnimation(current, destination, TimeSpan.FromMilliseconds(320))
+                {
+                    FillBehavior = FillBehavior.Stop,
+                    EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+                });
+            }
+        }
+        else BeginAnimation(RiderPositionProperty, null);
         InvalidateVisual();
     }
 
@@ -70,13 +70,13 @@ internal sealed class ErgPowerLane : FrameworkElement
         if (ActualWidth <= 2 * inset || ActualHeight < trackTop + trackHeight + 5) return;
         double center = ActualWidth / 2;
         double half = center - inset;
-        double zoneHalf = half * ErgPowerLaneScore.Tolerance / DisplayRange;
+        double zoneHalf = half * ErgPowerLaneSmoothing.Tolerance / DisplayRange;
         dc.DrawRoundedRectangle(Track, null, new Rect(inset, trackTop, 2 * half, trackHeight), 4, 4);
         dc.DrawRoundedRectangle(Band, null, new Rect(center - zoneHalf, trackTop, 2 * zoneHalf, trackHeight), 4, 4);
         dc.DrawLine(Target, new(center, trackTop - 1), new(center, trackTop + trackHeight + 4));
 
-        if (relativePower is not double offset) return;
-        double x = center + half * Math.Clamp(offset / DisplayRange, -1, 1);
+        if (nextPosition == null) return;
+        double x = center + half * (double)GetValue(RiderPositionProperty);
         var rider = riderInBand ? RiderInBand : RiderOutside;
         dc.DrawLine(rider, new(x, trackTop - 3), new(x, trackTop + 3));
         const double scale = 1.2;

@@ -134,6 +134,8 @@ public partial class MainWindow
         live.StopRequested += cancellation.Cancel;
         RideSession? workout = null;
         var intervals = new List<RideInterval>(plan.Length);
+        double snapshotAt = plan.Sum(block => block.Seconds) * (2d / 3);
+        Task<byte[]?>? workoutSnapshot = null;
         var total = Stopwatch.StartNew();
         double coveredMeters = 0;
         double lastSample = 0;
@@ -170,7 +172,7 @@ public partial class MainWindow
                 DateTime lastIntervalPower = DateTime.UtcNow;
                 double intervalPowerSum = 0;
                 int intervalPowerSamples = 0;
-                var powerLane = new ErgPowerLaneScore(block.Watts);
+                var powerLane = new ErgPowerLaneSmoothing();
                 if (rampTest != null && index == 1) rampStarted = DateTime.UtcNow;
                 intervals.Add(new(block.Seconds, block.Watts, index == 0 ? 0 : workout.ElapsedSeconds, coveredMeters));
                 PlayCountdownSound(true);
@@ -228,11 +230,10 @@ public partial class MainWindow
                     double? average = intervalPowerSamples > 0 ? intervalPowerSum / intervalPowerSamples : null;
                     live.ShowProgress(index, plan, left, plannedElapsed, actual, average, cadence, CurrentHeartRate,
                         sramFrontGear, sramRearGear, sample);
-                    if (left <= 0 && rampTest?.StopPending != true)
-                    {
-                        live.ShowPowerLaneResult(index, powerLane);
-                        break;
-                    }
+                    if (workoutSnapshot == null && plannedElapsed >= snapshotAt)
+                        workoutSnapshot = live.Dispatcher.InvokeAsync(() => CaptureWindowSnapshot(live),
+                            System.Windows.Threading.DispatcherPriority.Background).Task;
+                    if (left <= 0 && rampTest?.StopPending != true) break;
                     await Task.Delay(100, token);
                 }
                 priorBlocks += block.Seconds;
@@ -269,6 +270,7 @@ public partial class MainWindow
             {
                 var indoor = record with { IndoorWorkout = true, Intervals = intervals.ToArray(), Ftp = measurement, IsFtpTest = rampTest != null };
                 pendingRide = indoor;
+                pendingRideSnapshot = workoutSnapshot;
                 try { text += " " + SaveRideToHistory(indoor); }
                 catch (Exception)
                 {

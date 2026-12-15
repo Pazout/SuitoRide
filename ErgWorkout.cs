@@ -47,7 +47,8 @@ internal sealed record ErgWorkout(string Name, ErgInterval[] Intervals)
         new("Pod a nad prahem 2 × 12 min", [At(10, 55), .. Repeat(3, At(2, 95), At(2, 105)), At(4, 55),
             .. Repeat(3, At(2, 95), At(2, 105)), At(6, 45)]),
         new("VO₂ max 30/30", [At(10, 55), .. Repeat(8, new(30, 115, true), new(30, 50, true)), At(4, 55),
-            .. Repeat(8, new(30, 115, true), new(30, 50, true)), At(6, 45)])
+            .. Repeat(8, new(30, 115, true), new(30, 50, true)), At(6, 45)]),
+        new("Regenerace", [At(5, 40), At(15, 45), At(5, 40)])
     ];
 
     static ErgInterval At(int minutes, int percent) => new(minutes * 60, percent, true);

@@ -74,16 +74,49 @@ public partial class MainWindow
             var result = new RenderTargetBitmap(width, height, dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
             result.Render(visual);
 
-            var png = new PngBitmapEncoder();
-            png.Frames.Add(BitmapFrame.Create(result));
-            using var output = new MemoryStream();
-            png.Save(output);
-            return output.ToArray();
+            return EncodeSnapshot(result);
         }
         catch (Exception ex) when (ex is IOException or ArgumentException or InvalidOperationException)
         {
             return null;
         }
+    }
+
+    static byte[]? CaptureWindowSnapshot(Window window)
+    {
+        if (window.Content is not FrameworkElement content || content.ActualWidth <= 0 || content.ActualHeight <= 0)
+            return null;
+
+        try
+        {
+            var size = content.RenderSize;
+            var dpi = VisualTreeHelper.GetDpi(content);
+            int width = (int)Math.Ceiling(size.Width * dpi.DpiScaleX);
+            int height = (int)Math.Ceiling(size.Height * dpi.DpiScaleY);
+            var visual = new DrawingVisual();
+            using (var drawing = visual.RenderOpen())
+            {
+                var bounds = new Rect(size);
+                drawing.DrawRectangle(window.Background, null, bounds);
+                drawing.DrawRectangle(new VisualBrush(content) { Stretch = Stretch.Fill }, null, bounds);
+            }
+            var image = new RenderTargetBitmap(width, height, dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+            image.Render(visual);
+            return EncodeSnapshot(image);
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    static byte[] EncodeSnapshot(BitmapSource image)
+    {
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(image));
+        using var output = new MemoryStream();
+        png.Save(output);
+        return output.ToArray();
     }
 
     async Task SaveRideSnapshotAsync(Task<byte[]?> snapshot, Guid rideId)
