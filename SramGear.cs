@@ -11,6 +11,7 @@ internal static class SramGear
 {
     static readonly Guid ForceStateService = SramUuid("0005");
     static readonly Guid ForceLiveGear = SramUuid("0009");
+    static readonly Guid AuthenticatedLiveGear = SramUuid("000b");
     static readonly Guid GearService = SramUuid("0020");
     static readonly Guid GearLevel = SramUuid("0021");
     static readonly Guid BondService = SramUuid("ee51");
@@ -80,17 +81,29 @@ internal static class SramGear
         connect.CancelAfter(TimeSpan.FromSeconds(15));
         var start = connect.Token;
         using var device = await BluetoothDeviceConnection.OpenAsync(selected, scanFirst: false, start);
+        using var session = await GattSession.FromDeviceIdAsync(device.BluetoothDeviceId).AsTask(start);
+        session.MaintainConnection = true;
         using var stateService = await FindServiceAsync(device, ForceStateService, start);
         if (stateService != null)
         {
-            var liveGear = await FindCharacteristicAsync(stateService, ForceLiveGear, start);
-            if (liveGear != null && liveGear.CharacteristicProperties.HasFlag(GattCharacteristicProperties.Read) &&
-                liveGear.CharacteristicProperties.HasFlag(GattCharacteristicProperties.Notify))
+            var state = await stateService.GetCharacteristicsAsync(BluetoothCacheMode.Uncached).AsTask(start);
+            if (state.Status != GattCommunicationStatus.Success) throw new IOException();
+            var liveGear = state.Characteristics.FirstOrDefault(characteristic =>
+                characteristic.Uuid == ForceLiveGear && characteristic.CharacteristicProperties.HasFlag(GattCharacteristicProperties.Read));
+            if (liveGear != null)
             {
                 start.ThrowIfCancellationRequested();
-                // This Force AXS firmware announces a change on 0009. The value
-                // itself is the unencrypted drivetrain status returned by a read.
                 await ObserveCharacteristicAsync(liveGear, frame => SramGearProtocol.ReadGears(frame), report, token);
+                return;
+            }
+
+            var encryptedGear = state.Characteristics.FirstOrDefault(characteristic =>
+                characteristic.Uuid == AuthenticatedLiveGear && characteristic.CharacteristicProperties.HasFlag(GattCharacteristicProperties.Read));
+            if (encryptedGear != null)
+            {
+                if (key == null) return;
+                start.ThrowIfCancellationRequested();
+                await ObserveCharacteristicAsync(encryptedGear, frame => SramGearProtocol.ReadAuthenticatedGears(key, frame), report, token);
                 return;
             }
         }
@@ -122,6 +135,7 @@ internal static class SramGear
     static async Task ObserveCharacteristicAsync(GattCharacteristic gear, Func<byte[], (int? Front, int? Rear)> decode,
         Action<(int? Front, int? Rear)> report, CancellationToken token)
     {
+        int consecutiveAuthenticationFailures = 0;
         while (!token.IsCancellationRequested)
         {
             using var read = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -129,7 +143,16 @@ internal static class SramGear
             var result = await gear.ReadValueAsync(BluetoothCacheMode.Uncached).AsTask(read.Token);
             if (result.Status != GattCommunicationStatus.Success || result.Value == null) throw new IOException();
             token.ThrowIfCancellationRequested();
-            report(decode(Copy(result.Value)));
+            try
+            {
+                var value = decode(Copy(result.Value));
+                consecutiveAuthenticationFailures = 0;
+                report(value);
+            }
+            catch (CryptographicException) when (++consecutiveAuthenticationFailures < 5)
+            {
+                // A failed frame must not replace the last authenticated gear position.
+            }
             await Task.Delay(500, token);
         }
     }

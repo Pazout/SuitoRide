@@ -32,12 +32,14 @@ internal sealed class BluetoothDeviceWindow : SuitoDialog
     public BluetoothDeviceWindow(string title,string scanLabel,string scanningMessage,string emptyMessage,
         string selectionMessage,string scanErrorMessage,string connectingMessage,Guid? serviceFilter=null,
         BluetoothDeviceChoice? selected=null,string? namePrefix=null,string? pairLabel=null,
-        IReadOnlyList<(string Label, Action Action)>? extraActions=null, Predicate<BluetoothDeviceChoice>? includeDevice=null)
+        IReadOnlyList<(string Label, Action Action)>? extraActions=null, Predicate<BluetoothDeviceChoice>? includeDevice=null,
+        TimeSpan? scanDuration=null)
     {
         Title=UiText.Get(title);
         this.serviceFilter=serviceFilter;
         this.namePrefix=namePrefix;
         this.includeDevice=includeDevice;
+        if (scanDuration.HasValue) scanTimer.Interval=scanDuration.Value;
         this.scanningMessage=scanningMessage;
         this.emptyMessage=emptyMessage;
         this.selectionMessage=selectionMessage;

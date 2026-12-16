@@ -68,7 +68,8 @@ public partial class MainWindow
             battery.WakeHint, "Zařízení SRAM AXS nebylo nalezeno.", battery.WakeHint,
             "Vyhledávání SRAM AXS selhalo.", "Čtu baterii SRAM AXS…",
             selected: battery.Selection, namePrefix: "SRAM ",
-            includeDevice: device => !SramDeviceAssignedElsewhere(device, battery)) { Owner = (Window?)sramDialog ?? this };
+            includeDevice: device => !SramDeviceAssignedElsewhere(device, battery),
+            scanDuration: battery == sramFront ? null : TimeSpan.FromSeconds(30)) { Owner = (Window?)sramDialog ?? this };
         dialog.UpdateConnection(battery.Selection != null, battery.Selection == null ? null : SramAuxBatteryLabel(battery));
         dialog.ConnectRequested += async selected =>
         {
@@ -109,7 +110,9 @@ public partial class MainWindow
         battery.Read = attempt;
         try
         {
-            var (percent, device) = await SramBattery.ReadAsync(selected, discover, attempt.Token);
+            var (percent, device) = dialog != null && battery != sramFront
+                ? await ReadSelectedShifterAsync(battery, selected, dialog, attempt.Token)
+                : await SramBattery.ReadAsync(selected, discover, attempt.Token);
             if (!ReferenceEquals(battery.Read, attempt)) return;
             if (SramDeviceAssignedElsewhere(device, battery))
             {
@@ -144,6 +147,23 @@ public partial class MainWindow
                 battery.Timer.Interval = battery.Percent.HasValue ? SramBatteryInterval : SramRetryInterval;
                 RenderSramDisplay();
             }
+        }
+    }
+
+    static async Task<(int Battery, BluetoothDeviceChoice Device)> ReadSelectedShifterAsync(
+        SramAuxBattery battery, BluetoothDeviceChoice selected, BluetoothDeviceWindow dialog, CancellationToken token)
+    {
+        using var direct = CancellationTokenSource.CreateLinkedTokenSource(token);
+        direct.CancelAfter(TimeSpan.FromSeconds(8));
+        try
+        {
+            return await SramBattery.ReadAsync(selected, discover: false, direct.Token);
+        }
+        catch (Exception ex) when (!token.IsCancellationRequested &&
+            ex is OperationCanceledException or IOException or InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            dialog.UpdateConnection(battery.Selection != null, UiText.Get(battery.WakeHint), isConnecting: true);
+            return await SramBattery.ReadAsync(selected, discover: true, token);
         }
     }
 
