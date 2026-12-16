@@ -10,8 +10,16 @@ internal static class SramBattery
         BluetoothDeviceChoice selected, bool discover, CancellationToken token)
     {
         using var device = await BluetoothDeviceConnection.OpenAsync(selected, scanFirst: discover, token);
-        var services = await device.GetGattServicesForUuidAsync(GattServiceUuids.Battery, BluetoothCacheMode.Uncached)
+        using var session = await GattSession.FromDeviceIdAsync(device.BluetoothDeviceId).AsTask(token);
+        session.MaintainConnection = true;
+
+        var services = await device.GetGattServicesForUuidAsync(GattServiceUuids.Battery, BluetoothCacheMode.Cached)
             .AsTask(token);
+        if (services.Services.Count == 0)
+        {
+            services = await device.GetGattServicesForUuidAsync(GattServiceUuids.Battery, BluetoothCacheMode.Uncached)
+                .AsTask(token);
+        }
         try
         {
             if (services.Status == GattCommunicationStatus.Success)

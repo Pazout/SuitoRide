@@ -34,6 +34,7 @@ public partial class MainWindow
     {
         if (sramFrontSelection is not { } selected ||
             (sramFrontBatteryPercent == null && peripheralDiscovery.IsCancellationRequested)) return;
+        sramFrontBatteryTimer.Interval = sramFrontBatteryPercent.HasValue ? SramBatteryInterval : SramRetryInterval;
         sramFrontBatteryTimer.Start();
         if (sramFrontRead == null && sramFrontBatteryPercent == null)
             _ = ReadSramFrontBatteryAsync(selected, null);
@@ -83,7 +84,7 @@ public partial class MainWindow
         using var attempt = discover
             ? CancellationTokenSource.CreateLinkedTokenSource(peripheralDiscovery.Token)
             : new CancellationTokenSource();
-        attempt.CancelAfter(TimeSpan.FromSeconds(15));
+        attempt.CancelAfter(TimeSpan.FromSeconds(30));
         sramFrontRead = attempt;
         try
         {
