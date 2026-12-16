@@ -182,7 +182,7 @@ public partial class MainWindow
     {
         try { sramSelection = BluetoothDeviceConnection.Load(SramSelectionPath); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
-        InitializeSramFrontBattery();
+        InitializeSramAuxBatteries();
         sramBatteryTimer.Tick += async (_, _) =>
         {
             if (sramRead != null || sramSelection is not { } selected) return;
@@ -200,7 +200,7 @@ public partial class MainWindow
     void ResumeSramMonitoring(bool connectOnce = false)
     {
         if (sramDialog != null) return;
-        ResumeSramFrontBattery();
+        ResumeSramAuxBatteries();
         if (sramSelection is not { } selected ||
             (sramRestoreSuperseded && !sramManuallySelected)) return;
 
@@ -227,19 +227,22 @@ public partial class MainWindow
             "Zařízení SRAM AXS nebylo nalezeno.", "Vyber přehazovačku SRAM ze seznamu.",
             "Vyhledávání SRAM AXS selhalo.", "Čtu baterii SRAM AXS…",
             selected: sramSelection, namePrefix: "SRAM ", pairLabel: "Spárovat převod",
-            extraLabel: "Přesmykač", extraAction: OpenSramFrontBattery) { Owner = this };
+            extraActions: [(sramFront.Label, () => OpenSramAuxBattery(sramFront)),
+                (sramLeft.Label, () => OpenSramAuxBattery(sramLeft)),
+                (sramRight.Label, () => OpenSramAuxBattery(sramRight))],
+            includeDevice: device => !SramDeviceAssignedElsewhere(device)) { Owner = this };
         sramDialog = dialog;
         StopSramGear();
-        StopSramFrontBattery();
+        StopSramAuxBatteries();
         sramBatteryTimer.Stop();
         if (sramRead != null) StopSramRead();
         dialog.UpdateConnection(sramSelection != null, sramStatus);
         dialog.ManualScanRequested += () => SupersedeSramRestore();
         dialog.ConnectRequested += async selected =>
         {
-            if (IsSameSramDevice(selected, sramFrontSelection))
+            if (SramDeviceAssignedElsewhere(selected))
             {
-                dialog.UpdateConnection(sramSelection != null, UiText.Get("Toto zařízení už je přiřazené druhému měniči."));
+                dialog.UpdateConnection(sramSelection != null, UiText.Get("Toto zařízení už je přiřazené jiné součásti SRAM."));
                 return;
             }
             SupersedeSramRestore(selected);
@@ -247,9 +250,9 @@ public partial class MainWindow
         };
         dialog.PairRequested += async selected =>
         {
-            if (IsSameSramDevice(selected, sramFrontSelection))
+            if (SramDeviceAssignedElsewhere(selected))
             {
-                dialog.UpdateConnection(sramSelection != null, UiText.Get("Toto zařízení už je přiřazené druhému měniči."));
+                dialog.UpdateConnection(sramSelection != null, UiText.Get("Toto zařízení už je přiřazené jiné součásti SRAM."));
                 return;
             }
             SupersedeSramRestore(selected);
@@ -326,7 +329,9 @@ public partial class MainWindow
 
     void RenderSramDisplay()
     {
-        string text = $"SRAM · {UiText.Get("Přehazovačka")} {BatteryLabel(sramBatteryPercent)} · {UiText.Get("Přesmykač")} {BatteryLabel(sramFrontBatteryPercent)}";
+        string text = $"SRAM · {UiText.Get("Přehazovačka")} {BatteryLabel(sramBatteryPercent)} · {UiText.Get("Přesmykač")} {BatteryLabel(sramFront.Percent)}";
+        foreach (var battery in new[] { sramLeft, sramRight })
+            if (battery.Selection != null) text += " · " + SramAuxBatteryLabel(battery);
         string rearLabel = sramRearGear is int gear ? UiText.Format($"Zadní převod {gear}") : UiText.Get("Zadní převod —");
         string? gearDetails = null;
         int chainringIndex = -1;
@@ -344,7 +349,7 @@ public partial class MainWindow
         {
             text += " · " + rearLabel;
         }
-        if (sramBatteryPercent == null && sramFrontBatteryPercent == null && sramFrontGear == null && sramRearGear == null && sramDialog == null &&
+        if (sramBatteryPercent == null && sramFront.Percent == null && sramFrontGear == null && sramRearGear == null && sramDialog == null &&
             sramSelection != null && CanDiscoverSram && !sramGearRejected)
             text += " · " + UiText.Get("Hledám SRAM AXS…");
         if (lastSramDisplayText != text)
@@ -365,7 +370,7 @@ public partial class MainWindow
                 inlines.Add(new Run(text[(chainringIndex + 1)..]));
             }
         }
-        SramBatteryStatus.Visibility = sramSelection == null && sramFrontSelection == null ? Visibility.Collapsed : Visibility.Visible;
+        SramBatteryStatus.Visibility = sramSelection == null && SramAuxBatteries.All(battery => battery.Selection == null) ? Visibility.Collapsed : Visibility.Visible;
         SramBatteryStatus.ToolTip = SramButton.ToolTip = gearDetails ?? (sramGearRejected
             ? UiText.Get("Převod SRAM AXS vyžaduje nové spárování.")
             : sramGearPaired && sramFrontGear == null && sramRearGear == null ? UiText.Get("Čekám na ověřenou změnu převodu SRAM AXS.") : sramStatus);

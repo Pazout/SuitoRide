@@ -1,4 +1,9 @@
 {
+  "Levá páka": "Maneta izquierda",
+  "Pravá páka": "Maneta derecha",
+  "Probuď pouze levou páku tlačítkem AXS a vyber její Bluetooth zařízení.": "Activa solo la maneta izquierda con su botón AXS y selecciona su dispositivo Bluetooth.",
+  "Probuď pouze pravou páku tlačítkem AXS a vyber její Bluetooth zařízení.": "Activa solo la maneta derecha con su botón AXS y selecciona su dispositivo Bluetooth.",
+  "Toto zařízení už je přiřazené jiné součásti SRAM.": "Este dispositivo ya está asignado a otro componente SRAM.",
   "Pokračovat": "Continuar",
   "Ukončit trénink": "Finalizar entrenamiento",
   "Trénink pokračuje.": "Entrenamiento reanudado.",

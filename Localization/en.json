@@ -1,4 +1,9 @@
 {
+  "Levá páka": "Left shifter",
+  "Pravá páka": "Right shifter",
+  "Probuď pouze levou páku tlačítkem AXS a vyber její Bluetooth zařízení.": "Wake only the left shifter with its AXS button and select its Bluetooth device.",
+  "Probuď pouze pravou páku tlačítkem AXS a vyber její Bluetooth zařízení.": "Wake only the right shifter with its AXS button and select its Bluetooth device.",
+  "Toto zařízení už je přiřazené jiné součásti SRAM.": "This device is already assigned to another SRAM component.",
   "Pokračovat": "Resume",
   "Ukončit trénink": "End workout",
   "Trénink pokračuje.": "Workout resumed.",

@@ -1,4 +1,9 @@
 {
+  "Levá páka": "Linker Schalthebel",
+  "Pravá páka": "Rechter Schalthebel",
+  "Probuď pouze levou páku tlačítkem AXS a vyber její Bluetooth zařízení.": "Wecke nur den linken Schalthebel mit seiner AXS-Taste und wähle sein Bluetooth-Gerät aus.",
+  "Probuď pouze pravou páku tlačítkem AXS a vyber její Bluetooth zařízení.": "Wecke nur den rechten Schalthebel mit seiner AXS-Taste und wähle sein Bluetooth-Gerät aus.",
+  "Toto zařízení už je přiřazené jiné součásti SRAM.": "Dieses Gerät ist bereits einer anderen SRAM-Komponente zugeordnet.",
   "Pokračovat": "Fortsetzen",
   "Ukončit trénink": "Training beenden",
   "Trénink pokračuje.": "Training fortgesetzt.",

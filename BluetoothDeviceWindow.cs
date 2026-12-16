@@ -19,6 +19,7 @@ internal sealed class BluetoothDeviceWindow : SuitoDialog
     BluetoothLEAdvertisementWatcher? watcher;
     readonly Guid? serviceFilter;
     readonly string? namePrefix;
+    readonly Predicate<BluetoothDeviceChoice>? includeDevice;
     readonly string scanningMessage, emptyMessage, selectionMessage, scanErrorMessage, connectingMessage;
     bool connected, connecting, automaticConnection;
     public event Action<BluetoothDeviceChoice>? ConnectRequested;
@@ -31,11 +32,12 @@ internal sealed class BluetoothDeviceWindow : SuitoDialog
     public BluetoothDeviceWindow(string title,string scanLabel,string scanningMessage,string emptyMessage,
         string selectionMessage,string scanErrorMessage,string connectingMessage,Guid? serviceFilter=null,
         BluetoothDeviceChoice? selected=null,string? namePrefix=null,string? pairLabel=null,
-        string? extraLabel=null,Action? extraAction=null)
+        IReadOnlyList<(string Label, Action Action)>? extraActions=null, Predicate<BluetoothDeviceChoice>? includeDevice=null)
     {
         Title=UiText.Get(title);
         this.serviceFilter=serviceFilter;
         this.namePrefix=namePrefix;
+        this.includeDevice=includeDevice;
         this.scanningMessage=scanningMessage;
         this.emptyMessage=emptyMessage;
         this.selectionMessage=selectionMessage;
@@ -82,8 +84,9 @@ internal sealed class BluetoothDeviceWindow : SuitoDialog
             };
             actions.Children.Add(pair);
         }
-        if (extraLabel != null && extraAction != null)
-            actions.Children.Add(AddButton(ButtonIcons.Battery, extraLabel, () => { StopScan(); extraAction(); }, prompt: true));
+        if (extraActions != null)
+            foreach (var (label, action) in extraActions)
+                actions.Children.Add(AddButton(ButtonIcons.Battery, label, () => { StopScan(); action(); }, prompt: true));
         panel.Children.Add(actions);
         panel.Children.Add(status);
         Content=panel;
@@ -180,10 +183,17 @@ internal sealed class BluetoothDeviceWindow : SuitoDialog
     void AdvertisementReceived(BluetoothLEAdvertisementWatcher sender,BluetoothLEAdvertisementReceivedEventArgs args)
     {
         var name=args.Advertisement.LocalName;
-        // SRAM advertises its name but need not advertise its Battery Service.
-        if (namePrefix != null && !name.StartsWith(namePrefix, StringComparison.OrdinalIgnoreCase)) return;
+        bool advertisesSram = namePrefix == "SRAM " &&
+            (args.Advertisement.ManufacturerData.Any(data => data.CompanyId == 0x0933) ||
+                args.Advertisement.GetSectionsByType(0x16).Any(section =>
+                {
+                    if (section.Data.Length < 2) return false;
+                    using var reader = Windows.Storage.Streams.DataReader.FromBuffer(section.Data);
+                    return reader.ReadByte() == 0x51 && reader.ReadByte() == 0xFE;
+                }));
+        if (namePrefix != null && !advertisesSram && !name.StartsWith(namePrefix, StringComparison.OrdinalIgnoreCase)) return;
         bool advertisesService=serviceFilter is Guid service&&args.Advertisement.ServiceUuids.Contains(service);
-        if(!advertisesService&&string.IsNullOrWhiteSpace(name))return;
+        if(!advertisesService&&!advertisesSram&&string.IsNullOrWhiteSpace(name))return;
         ulong address=args.BluetoothAddress;
         var type=args.BluetoothAddressType;
         Dispatcher.BeginInvoke(()=>{
@@ -191,7 +201,12 @@ internal sealed class BluetoothDeviceWindow : SuitoDialog
             if(!string.IsNullOrWhiteSpace(name))names[address]=name;
             var existing=devices.FirstOrDefault(item=>item.Address==address);
             if(existing==null&&serviceFilter!=null&&!advertisesService)return;
-            var item=new BluetoothDeviceChoice(address,names.GetValueOrDefault(address)??$"{Title} · {address:X12}",type);
+            var item=new BluetoothDeviceChoice(address,names.GetValueOrDefault(address)??$"{(advertisesSram ? "SRAM" : Title)} · {address:X12}",type);
+            if (includeDevice?.Invoke(item) == false)
+            {
+                if (existing != null) devices.Remove(existing);
+                return;
+            }
             if(existing==null)devices.Add(item);
             else if(existing!=item)
             {

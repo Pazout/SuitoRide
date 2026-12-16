@@ -7,133 +7,169 @@ namespace SuitoRide;
 
 public partial class MainWindow
 {
-    readonly DispatcherTimer sramFrontBatteryTimer = new() { Interval = SramBatteryInterval };
-    BluetoothDeviceChoice? sramFrontSelection;
-    CancellationTokenSource? sramFrontRead;
-    int? sramFrontBatteryPercent;
-    string SramFrontSelectionPath => Path.Combine(SramBondDirectory, "last-sram-front.json");
-
-    void InitializeSramFrontBattery()
+    sealed class SramAuxBattery(string label, string wakeHint, string settingsFileName)
     {
-        try { sramFrontSelection = BluetoothDeviceConnection.Load(SramFrontSelectionPath); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
-        sramFrontBatteryTimer.Tick += async (_, _) =>
+        public string Label { get; } = label;
+        public string WakeHint { get; } = wakeHint;
+        public string SettingsFileName { get; } = settingsFileName;
+        public DispatcherTimer Timer { get; } = new() { Interval = SramBatteryInterval };
+        public BluetoothDeviceChoice? Selection { get; set; }
+        public CancellationTokenSource? Read { get; set; }
+        public int? Percent { get; set; }
+    }
+
+    readonly SramAuxBattery sramFront = new("Přesmykač",
+        "Probuď přesmykač tlačítkem AXS a vyber jeho Bluetooth zařízení.", "last-sram-front.json");
+    readonly SramAuxBattery sramLeft = new("Levá páka",
+        "Probuď pouze levou páku tlačítkem AXS a vyber její Bluetooth zařízení.", "last-sram-left.json");
+    readonly SramAuxBattery sramRight = new("Pravá páka",
+        "Probuď pouze pravou páku tlačítkem AXS a vyber její Bluetooth zařízení.", "last-sram-right.json");
+
+    IEnumerable<SramAuxBattery> SramAuxBatteries => [sramFront, sramLeft, sramRight];
+
+    string SramBatterySelectionPath(SramAuxBattery battery) => Path.Combine(SramBondDirectory, battery.SettingsFileName);
+
+    void InitializeSramAuxBatteries()
+    {
+        foreach (var battery in SramAuxBatteries)
         {
-            if (sramFrontRead != null || sramFrontSelection is not { } selected) return;
-            if (sramFrontBatteryPercent == null && peripheralDiscovery.IsCancellationRequested)
+            try { battery.Selection = BluetoothDeviceConnection.Load(SramBatterySelectionPath(battery)); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
+            battery.Timer.Tick += async (_, _) =>
             {
-                sramFrontBatteryTimer.Stop();
-                return;
-            }
-            await ReadSramFrontBatteryAsync(selected, null);
-        };
+                if (battery.Read != null || battery.Selection is not { } selected) return;
+                if (battery.Percent == null && peripheralDiscovery.IsCancellationRequested)
+                {
+                    battery.Timer.Stop();
+                    return;
+                }
+                await ReadSramAuxBatteryAsync(battery, selected, null);
+            };
+        }
         RenderSramDisplay();
     }
 
-    void ResumeSramFrontBattery()
+    void ResumeSramAuxBatteries()
     {
-        if (sramFrontSelection is not { } selected ||
-            (sramFrontBatteryPercent == null && peripheralDiscovery.IsCancellationRequested)) return;
-        sramFrontBatteryTimer.Interval = sramFrontBatteryPercent.HasValue ? SramBatteryInterval : SramRetryInterval;
-        sramFrontBatteryTimer.Start();
-        if (sramFrontRead == null && sramFrontBatteryPercent == null)
-            _ = ReadSramFrontBatteryAsync(selected, null);
+        foreach (var battery in SramAuxBatteries)
+        {
+            if (battery.Selection is not { } selected ||
+                (battery.Percent == null && peripheralDiscovery.IsCancellationRequested)) continue;
+            battery.Timer.Interval = battery.Percent.HasValue ? SramBatteryInterval : SramRetryInterval;
+            battery.Timer.Start();
+            if (battery.Read == null && battery.Percent == null)
+                _ = ReadSramAuxBatteryAsync(battery, selected, null);
+        }
     }
 
-    void OpenSramFrontBattery()
+    void OpenSramAuxBattery(SramAuxBattery battery)
     {
-        var front = new BluetoothDeviceWindow("Přesmykač", "Vyhledat SRAM AXS",
-            "Probuď přesmykač tlačítkem AXS a vyber jeho Bluetooth zařízení.",
-            "Zařízení SRAM AXS nebylo nalezeno.", "Probuď přesmykač tlačítkem AXS a vyber jeho Bluetooth zařízení.",
+        var dialog = new BluetoothDeviceWindow(battery.Label, "Vyhledat SRAM AXS",
+            battery.WakeHint, "Zařízení SRAM AXS nebylo nalezeno.", battery.WakeHint,
             "Vyhledávání SRAM AXS selhalo.", "Čtu baterii SRAM AXS…",
-            selected: sramFrontSelection, namePrefix: "SRAM ") { Owner = (Window?)sramDialog ?? this };
-        string? status = sramFrontSelection == null ? null : $"{UiText.Get("Přesmykač")} · {BatteryLabel(sramFrontBatteryPercent)}";
-        front.UpdateConnection(sramFrontSelection != null, status);
-        front.ConnectRequested += async selected =>
+            selected: battery.Selection, namePrefix: "SRAM ",
+            includeDevice: device => !SramDeviceAssignedElsewhere(device, battery)) { Owner = (Window?)sramDialog ?? this };
+        dialog.UpdateConnection(battery.Selection != null, battery.Selection == null ? null : SramAuxBatteryLabel(battery));
+        dialog.ConnectRequested += async selected =>
         {
-            if (IsSameSramDevice(selected, sramSelection))
+            if (SramDeviceAssignedElsewhere(selected, battery))
             {
-                front.UpdateConnection(sramFrontSelection != null, UiText.Get("Toto zařízení už je přiřazené druhému měniči."));
+                dialog.UpdateConnection(battery.Selection != null, UiText.Get("Toto zařízení už je přiřazené jiné součásti SRAM."));
                 return;
             }
-            await ReadSramFrontBatteryAsync(selected, front);
+            await ReadSramAuxBatteryAsync(battery, selected, dialog);
         };
-        front.DisconnectRequested += () =>
+        dialog.DisconnectRequested += () =>
         {
-            StopSramFrontBattery();
+            StopSramAuxBattery(battery);
             try
             {
-                File.Delete(SramFrontSelectionPath);
-                sramFrontSelection = null;
-                sramFrontBatteryPercent = null;
+                File.Delete(SramBatterySelectionPath(battery));
+                battery.Selection = null;
+                battery.Percent = null;
                 RenderSramDisplay();
-                front.UpdateConnection(false, null);
+                dialog.UpdateConnection(false, null);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                front.UpdateConnection(true, UiText.Get("Volbu zařízení se nepodařilo uložit."));
+                dialog.UpdateConnection(true, UiText.Get("Volbu zařízení se nepodařilo uložit."));
             }
         };
-        try { front.ShowDialog(); }
-        finally { StopSramFrontBattery(); }
+        try { dialog.ShowDialog(); }
+        finally { StopSramAuxBattery(battery); }
     }
 
-    async Task ReadSramFrontBatteryAsync(BluetoothDeviceChoice selected, BluetoothDeviceWindow? dialog)
+    async Task ReadSramAuxBatteryAsync(SramAuxBattery battery, BluetoothDeviceChoice selected, BluetoothDeviceWindow? dialog)
     {
-        bool discover = dialog == null && sramFrontBatteryPercent == null;
+        bool discover = dialog == null && battery.Percent == null;
         using var attempt = discover
             ? CancellationTokenSource.CreateLinkedTokenSource(peripheralDiscovery.Token)
             : new CancellationTokenSource();
         attempt.CancelAfter(TimeSpan.FromSeconds(30));
-        sramFrontRead = attempt;
+        battery.Read = attempt;
         try
         {
-            var (battery, device) = await SramBattery.ReadAsync(selected, discover, attempt.Token);
-            if (!ReferenceEquals(sramFrontRead, attempt)) return;
-            if (IsSameSramDevice(device, sramSelection))
+            var (percent, device) = await SramBattery.ReadAsync(selected, discover, attempt.Token);
+            if (!ReferenceEquals(battery.Read, attempt)) return;
+            if (SramDeviceAssignedElsewhere(device, battery))
             {
-                dialog?.UpdateConnection(sramFrontSelection != null, UiText.Get("Toto zařízení už je přiřazené druhému měniči."));
+                dialog?.UpdateConnection(battery.Selection != null, UiText.Get("Toto zařízení už je přiřazené jiné součásti SRAM."));
                 return;
             }
-            string status = $"{UiText.Get("Přesmykač")} · {BatteryLabel(battery)}";
+            string? saveError = null;
             if (dialog != null)
             {
-                try { BluetoothDeviceConnection.Save(SramFrontSelectionPath, device); }
+                try { BluetoothDeviceConnection.Save(SramBatterySelectionPath(battery), device); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    status += " " + UiText.Get("Volbu zařízení se nepodařilo uložit.");
+                    saveError = UiText.Get("Volbu zařízení se nepodařilo uložit.");
                 }
             }
-            sramFrontSelection = device;
-            sramFrontBatteryPercent = battery;
-            dialog?.UpdateConnection(true, status);
+            battery.Selection = device;
+            battery.Percent = percent;
+            string status = SramAuxBatteryLabel(battery);
+            dialog?.UpdateConnection(true, saveError == null ? status : status + " " + saveError);
         }
         catch (Exception)
         {
-            if (!ReferenceEquals(sramFrontRead, attempt)) return;
-            if (dialog == null || IsSameSramDevice(selected, sramFrontSelection)) sramFrontBatteryPercent = null;
-            dialog?.UpdateConnection(sramFrontSelection != null, UiText.Get("Baterie přesmykače není dostupná. Probuď ho tlačítkem AXS."));
+            if (!ReferenceEquals(battery.Read, attempt)) return;
+            if (dialog == null || IsSameSramDevice(selected, battery.Selection)) battery.Percent = null;
+            dialog?.UpdateConnection(battery.Selection != null, UiText.Get(battery.WakeHint));
         }
         finally
         {
-            if (ReferenceEquals(sramFrontRead, attempt))
+            if (ReferenceEquals(battery.Read, attempt))
             {
-                sramFrontRead = null;
-                sramFrontBatteryTimer.Interval = sramFrontBatteryPercent.HasValue ? SramBatteryInterval : SramRetryInterval;
+                battery.Read = null;
+                battery.Timer.Interval = battery.Percent.HasValue ? SramBatteryInterval : SramRetryInterval;
                 RenderSramDisplay();
             }
         }
     }
 
+    bool SramDeviceAssignedElsewhere(BluetoothDeviceChoice device, SramAuxBattery? target = null) =>
+        (target != null && IsSameSramDevice(device, sramSelection)) ||
+        SramAuxBatteries.Any(battery => battery != target && IsSameSramDevice(device, battery.Selection));
+
     internal static bool IsSameSramDevice(BluetoothDeviceChoice device, BluetoothDeviceChoice? other) =>
         other != null && (device.Address == other.Address ||
+            (device.Name.StartsWith("SRAM ", StringComparison.OrdinalIgnoreCase) && !device.Name.Contains('·') &&
+                string.Equals(device.Name, other.Name, StringComparison.OrdinalIgnoreCase)) ||
             (device.DeviceId != null && string.Equals(device.DeviceId, other.DeviceId, StringComparison.OrdinalIgnoreCase)));
 
-    void StopSramFrontBattery()
+    static string SramAuxBatteryLabel(SramAuxBattery battery) =>
+        $"{UiText.Get(battery.Label)} {BatteryLabel(battery.Percent)}";
+
+    void StopSramAuxBatteries()
     {
-        sramFrontBatteryTimer.Stop();
-        var attempt = sramFrontRead;
-        sramFrontRead = null;
+        foreach (var battery in SramAuxBatteries) StopSramAuxBattery(battery);
+    }
+
+    static void StopSramAuxBattery(SramAuxBattery battery)
+    {
+        battery.Timer.Stop();
+        var attempt = battery.Read;
+        battery.Read = null;
         attempt?.Cancel();
     }
 }

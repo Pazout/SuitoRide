@@ -1,4 +1,9 @@
 {
+  "Levá páka": "左シフター",
+  "Pravá páka": "右シフター",
+  "Probuď pouze levou páku tlačítkem AXS a vyber její Bluetooth zařízení.": "左シフターのAXSボタンを押して左側だけを起動し、Bluetoothデバイスを選択してください。",
+  "Probuď pouze pravou páku tlačítkem AXS a vyber její Bluetooth zařízení.": "右シフターのAXSボタンを押して右側だけを起動し、Bluetoothデバイスを選択してください。",
+  "Toto zařízení už je přiřazené jiné součásti SRAM.": "このデバイスは既に別のSRAMコンポーネントに割り当てられています。",
   "Pokračovat": "再開",
   "Ukončit trénink": "トレーニングを終了",
   "Trénink pokračuje.": "トレーニングを再開しました。",
