@@ -86,7 +86,7 @@ internal sealed class BluetoothDeviceWindow : SuitoDialog
         }
         if (extraActions != null)
             foreach (var (label, action) in extraActions)
-                actions.Children.Add(AddButton(ButtonIcons.Battery, label, () => { StopScan(); action(); }, prompt: true));
+                AddButton(ButtonIcons.Battery, label, () => { StopScan(); action(); }, prompt: true);
         panel.Children.Add(actions);
         panel.Children.Add(status);
         Content=panel;
