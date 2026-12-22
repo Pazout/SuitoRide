@@ -46,8 +46,15 @@ public partial class MainWindow
             UpdateStreetView(true);
     }
 
-    void ProfilePreviewKeyDown(object sender, KeyEventArgs e)
+    void MainWindowPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (riding && e.Key == Key.Tab && Keyboard.Modifiers == ModifierKeys.None && !PanoramaProvider.IsDropDownOpen)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat) _ = Dispatcher.BeginInvoke(() => CycleRideMapView());
+            return;
+        }
+
         if(e.Key != Key.Escape || !CanPreviewRoute || !profilePreviewDistance.HasValue)return;
         ClearProfilePreview();
         UpdateView();

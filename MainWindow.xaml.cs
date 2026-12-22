@@ -195,7 +195,9 @@ public partial class MainWindow : Window
     void DrawProfile(object? s,SizeChangedEventArgs? e)
     {
         profilePositionMarker = null;
-        DrawProfileRange(Profile,0,route.Count<2?0:route[^1].D);
+        double routeLength = route.Count < 2 ? 0 : route[^1].D;
+        DrawProfileRange(Profile, 0, routeLength);
+        DrawProfileDistanceAxis(routeLength);
         DrawZoomProfile();
     }
     static readonly int[] ZoomDistances = [50, 100, 150, 250, 500];
@@ -213,10 +215,20 @@ public partial class MainWindow : Window
 
     void DrawZoomProfile()
     {
-        if (route.Count < 2) { ZoomProfile.Children.Clear(); return; }
+        if (route.Count < 2)
+        {
+            ZoomProfile.Children.Clear();
+            ZoomEndGrade.Text = "— %";
+            ZoomEndGrade.ClearValue(System.Windows.Controls.TextBlock.ForegroundProperty);
+            return;
+        }
+
         double meters = DisplayDistance;
         int range = ZoomDistances[zoomDistanceIndex];
         double end = Math.Min(route[^1].D, meters + range);
+        double endGrade = SlopeAt(end);
+        ZoomEndGrade.Text = $"{endGrade:F1} %";
+        ZoomEndGrade.Foreground = GradeBrush(endGrade);
         double start = end > meters ? meters : Math.Max(0, end - range);
         DrawProfileRange(ZoomProfile, start, end);
     }
@@ -472,7 +484,7 @@ public partial class MainWindow : Window
         lastTick=DateTime.UtcNow;
         rideStartDistance=distance;
         rideClock.Restart();
-        nextRideSplit = RideSplitMeters;
+        nextRideSplit = RideSplitInterval;
         ResetProfileTelemetry();
         streetRidePhotos=demo ? null : LoadRidePhotoCapture();
         rideSnapshot=null;
@@ -572,6 +584,7 @@ public partial class MainWindow : Window
 
     bool mapReady;
     bool navigationMode;
+    bool mapOnlyMode;
     string? activeGoogle3DKey;
     string? catalogFolder;
     readonly string settingsFile=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"SuitoRide","catalog.txt");
@@ -588,7 +601,7 @@ public partial class MainWindow : Window
             MapView.CoreWebView2.Settings.AreDefaultContextMenusEnabled=false;
             MapView.CoreWebView2.WebMessageReceived+=(_,e)=>{
                 string message=e.TryGetWebMessageAsString();
-                if(message=="ready"){mapReady=true;MapStatus.Text=UiText.Get("Mapa: OpenStreetMap. Poloha vychází z ujeté vzdálenosti.");SendRiderName();SendRoute();SendMap(new{type="rotate",enabled=RotateMap.IsChecked==true});SendMap(new{type="ride-layout",active=riding,fitMainMap=riding&&navigationMode});SendViewMode();foreach(var other in otherRiders.Values.ToArray())ShowOtherRider(other);UpdateStreetView(true);}
+                if(message=="ready"){mapReady=true;MapStatus.Text=UiText.Get("Poloha na mapě vychází z ujeté vzdálenosti.");SendRiderName();SendRoute();SendMap(new{type="rotate",enabled=RotateMap.IsChecked==true});SendMap(new{type="ride-layout",active=riding,fitMainMap=riding&&navigationMode});SendViewMode();foreach(var other in otherRiders.Values.ToArray())ShowOtherRider(other);UpdateStreetView(true);}
                 else StreetPhotoStatus(message);
             };
             MapView.CoreWebView2.NavigationCompleted+=(_,e)=>{if(!e.IsSuccess)MapStatus.Text=UiText.Get("Mapu se nepodařilo načíst. Zkontrolujte připojení a WebView2 Runtime.");};
@@ -624,17 +637,66 @@ public partial class MainWindow : Window
         if(activeGoogle3DKey!=null)
             SendMap(new{type="google-3d-mode",key=activeGoogle3DKey});
         else
+        {
             SendMap(new{type="navigation-mode",enabled=navigationMode});
+            if (mapOnlyMode) SendMap(new { type = "streetview-off" });
+        }
     }
-    void ShowNavigation(object s,RoutedEventArgs e)
+
+    void CycleRideMapView()
     {
+        if (!riding) return;
+
+        if (mapOnlyMode || (!navigationMode && streetKey == null))
+        {
+            ShowNavigation();
+            return;
+        }
+
+        if (navigationMode && activeGoogle3DKey == null)
+        {
+            try
+            {
+                if (PanoramaKeyStore.Load("google3d") is string key && !string.IsNullOrWhiteSpace(key))
+                {
+                    ActivateGoogle3D(key);
+                    return;
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
+            {
+                // A saved key that cannot be read is treated as unavailable for the shortcut.
+            }
+        }
+
+        if (navigationMode && streetKey != null)
+        {
+            ShowPanorama();
+            return;
+        }
+
+        if (IsStreetPhotoProvider(streetProvider)) ResetStreetPhoto();
+        activeGoogle3DKey = null;
+        navigationMode = false;
+        mapOnlyMode = true;
+        SendViewMode();
+    }
+
+    void ShowNavigation(object s, RoutedEventArgs e) => ShowNavigation();
+
+    void ShowNavigation()
+    {
+        mapOnlyMode = false;
         if (IsStreetPhotoProvider(streetProvider)) ResetStreetPhoto();
         activeGoogle3DKey=null;
         navigationMode=true;
         SendViewMode();
     }
-    void ShowPanorama(object s,RoutedEventArgs e)
+    void ShowPanorama(object s, RoutedEventArgs e) => ShowPanorama();
+
+    void ShowPanorama()
     {
+        mapOnlyMode = false;
         activeGoogle3DKey=null;
         navigationMode=false;
         SendViewMode();
@@ -651,13 +713,19 @@ public partial class MainWindow : Window
                 key=PanoramaKeyStore.Load("google3d");
                 if(string.IsNullOrWhiteSpace(key))return;
             }
-            if(activeGoogle3DKey==null)RotateMap.IsChecked=false;
-            if (IsStreetPhotoProvider(streetProvider)) ResetStreetPhoto();
-            activeGoogle3DKey=key;
-            navigationMode=true;
-            SendViewMode();
+            ActivateGoogle3D(key);
         }
         catch(Exception ex){Status.Text=UiText.Get("Google 3D nelze zapnout: ")+ex.Message;}
+    }
+
+    void ActivateGoogle3D(string key)
+    {
+        if (activeGoogle3DKey == null) RotateMap.IsChecked = false;
+        if (IsStreetPhotoProvider(streetProvider)) ResetStreetPhoto();
+        mapOnlyMode = false;
+        activeGoogle3DKey = key;
+        navigationMode = true;
+        SendViewMode();
     }
     void RestoreCatalog()
     {
@@ -908,7 +976,7 @@ public partial class MainWindow : Window
     }
     void UpdateStreetView(bool force=false)
     {
-        if(!mapReady||(streetKey==null)||route.Count<2||navigationMode||activeGoogle3DKey!=null)return;
+        if(!mapReady||(streetKey==null)||route.Count<2||navigationMode||mapOnlyMode||activeGoogle3DKey!=null)return;
         double meters = DisplayDistance;
         int spacing = riding ? RidePanoramaSpacing(panoramaSpacing, speed) : panoramaSpacing;
         if (!force && (!riding || Math.Abs(meters - lastStreetDistance) < spacing)) return;

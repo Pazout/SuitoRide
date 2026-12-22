@@ -9,22 +9,21 @@ namespace SuitoRide;
 
 public partial class MainWindow
 {
-    const double RideSplitMeters = 5000;
-    double nextRideSplit;
+    static readonly TimeSpan RideSplitInterval = TimeSpan.FromMinutes(5);
+    TimeSpan nextRideSplit = RideSplitInterval;
     DispatcherTimer? rideSplitTimer;
 
     void UpdateRideSplit()
     {
         if (session is not { } activeSession) return;
-        double ridden = distance - rideStartDistance;
-        if (ridden < nextRideSplit) return;
+        TimeSpan elapsed = rideClock.Elapsed;
+        if (elapsed < nextRideSplit) return;
 
-        double milestone = Math.Floor(ridden / RideSplitMeters) * RideSplitMeters;
-        nextRideSplit = milestone + RideSplitMeters;
-        var elapsed = rideClock.Elapsed;
+        nextRideSplit = RideSplitInterval * (Math.Floor(elapsed / RideSplitInterval) + 1);
+        double ridden = distance - rideStartDistance;
         double averageSpeed = ridden * 3.6 / elapsed.TotalSeconds;
         string power = activeSession.AveragePowerWatts is double watts ? $"{watts:F0} W" : "—";
-        RideSplitText.Text = UiText.Format($"{milestone / 1000:F0} km  ·  Čas {Elapsed.Text}  ·  Průměr {averageSpeed:F1} km/h  ·  {power}");
+        RideSplitText.Text = UiText.Format($"{ridden / 1000:F1} km  ·  Čas {Elapsed.Text}  ·  Průměr {averageSpeed:F1} km/h  ·  {power}");
         RideSplitPanel.Visibility = Visibility.Visible;
         if (rideSplitTimer == null)
         {

@@ -29,6 +29,10 @@ public partial class MainWindow
     static readonly DoubleCollection ProfileCadenceDashes = new([4, 1, 1, 1]);
     static readonly DoubleCollection ProfilePowerDashes = new([7, 3]);
 
+    static readonly Brush ProfileAxisBrush = new SolidColorBrush(Color.FromRgb(153, 178, 191));
+    const int ProfileAxisStepKm = 5;
+    (double RouteLength, double Width)? profileAxisView;
+
     const double DefaultSpeedScale = 60;
     const int DefaultHeartRateScale = 220;
     double profileSpeedScale = DefaultSpeedScale;
@@ -94,6 +98,47 @@ public partial class MainWindow
 
     static double ExpandScale(double scale, double? sample, double step) =>
         sample is double value && value > scale ? Math.Ceiling(value / step) * step : scale;
+
+    void DrawProfileDistanceAxis(double routeLength)
+    {
+        double width = Profile.ActualWidth;
+        var view = (routeLength, width);
+        if (profileAxisView == view) return;
+        profileAxisView = view;
+
+        ProfileDistanceAxis.Children.Clear();
+        ProfileDistanceAxis.Visibility = routeLength > 0 && width >= 1 ? Visibility.Visible : Visibility.Collapsed;
+        if (ProfileDistanceAxis.Visibility != Visibility.Visible) return;
+
+        double lengthKm = routeLength / 1000;
+        double previousLabelRight = -8;
+        var ticks = new StreamGeometry();
+        using (var drawing = ticks.Open())
+        {
+            drawing.BeginFigure(new Point(0, 0.5), false, false);
+            drawing.LineTo(new Point(width, 0.5), true, false);
+            for (int km = 0; km <= lengthKm; km += ProfileAxisStepKm)
+            {
+                double position = Math.Clamp(width * km / lengthKm, 0.5, width - 0.5);
+                drawing.BeginFigure(new Point(position, 0.5), false, false);
+                drawing.LineTo(new Point(position, 4), true, false);
+
+                var label = new TextBlock { Text = $"{km} km", FontSize = 10, Foreground = ProfileAxisBrush };
+                label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                double labelWidth = label.DesiredSize.Width;
+                if (labelWidth > width) continue;
+                double left = Math.Clamp(position - labelWidth / 2, 0, width - labelWidth);
+                if (left < previousLabelRight + 8) continue;
+
+                Canvas.SetLeft(label, left);
+                Canvas.SetTop(label, 4);
+                ProfileDistanceAxis.Children.Add(label);
+                previousLabelRight = left + labelWidth;
+            }
+        }
+        ticks.Freeze();
+        ProfileDistanceAxis.Children.Insert(0, new Path { Data = ticks, Stroke = ProfileAxisBrush, StrokeThickness = 1 });
+    }
 
     void DrawProfileTelemetry(Canvas canvas, Func<double, double> x, double height)
     {

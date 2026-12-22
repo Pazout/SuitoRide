@@ -1,6 +1,7 @@
 (() => {
  const catalogs = {
   "en": {
+    "Mapa s vrstevnicemi": "Map with contours",
     " · jede": " · riding",
     " · čeká": " · waiting",
     "Google 3D odmítl klíč. Zkontroluj Maps JavaScript API, fakturaci a omezení klíče.": "Google 3D rejects key. Check the JavaScript API, billing and key restrictions.",
@@ -21,6 +22,7 @@
     "přispěvatelé": "contributors"
   },
   "de": {
+    "Mapa s vrstevnicemi": "Karte mit Höhenlinien",
     " · jede": " · fährt",
     " · čeká": " · wartet",
     "Google 3D odmítl klíč. Zkontroluj Maps JavaScript API, fakturaci a omezení klíče.": "Google 3D lehnt Schlüssel ab. Überprüfen Sie die JavaScript API, Abrechnung und Schlüsselbeschränkungen.",
@@ -41,6 +43,7 @@
     "přispěvatelé": "Mitwirkende"
   },
   "fr": {
+    "Mapa s vrstevnicemi": "Carte avec courbes de niveau",
     " · jede": " · en route",
     " · čeká": " · en attente",
     "Google 3D odmítl klíč. Zkontroluj Maps JavaScript API, fakturaci a omezení klíče.": "Google 3D rejette la clé. Vérifiez l'API JavaScript, la facturation et les restrictions de clé.",
@@ -61,6 +64,7 @@
     "přispěvatelé": "contributeurs"
   },
   "es": {
+    "Mapa s vrstevnicemi": "Mapa con curvas de nivel",
     " · jede": " · en marcha",
     " · čeká": " · en espera",
     "Google 3D odmítl klíč. Zkontroluj Maps JavaScript API, fakturaci a omezení klíče.": "Google 3D rechaza la clave. Revise la API de JavaScript, facturación y restricciones clave.",
@@ -81,6 +85,7 @@
     "přispěvatelé": "colaboradores"
   },
   "ja": {
+    "Mapa s vrstevnicemi": "等高線付き地図",
     " · jede": " · 走行中",
     " · čeká": " · 待機中",
     "Google 3D odmítl klíč. Zkontroluj Maps JavaScript API, fakturaci a omezení klíče.": "Google 3Dはキーを拒否します。 JavaScript API、課金、キー制限を確認してください。",
@@ -101,6 +106,7 @@
     "přispěvatelé": "貢献者"
   },
   "pl": {
+    "Mapa s vrstevnicemi": "Mapa z warstwicami",
     " · jede": " · jedzie",
     " · čeká": " · czeka",
     "Google 3D odmítl klíč. Zkontroluj Maps JavaScript API, fakturaci a omezení klíče.": "Google 3D odrzuca klucz. Sprawdź API JavaScript, rachunki i ograniczenia klucza.",
@@ -121,6 +127,7 @@
     "přispěvatelé": "współtwórcy"
   },
   "sk": {
+    "Mapa s vrstevnicemi": "Mapa s vrstevnicami",
     " · jede": " · ide",
     " · čeká": " · čaká",
     "Google 3D odmítl klíč. Zkontroluj Maps JavaScript API, fakturaci a omezení klíče.": "Google 3D odmietne kľúč. Skontrolujte JavaScript API, fakturáciu a kľúčové obmedzenia.",

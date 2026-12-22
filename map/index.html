@@ -25,7 +25,36 @@ const t=(value)=>globalThis.suitoText?.(value) ?? value;
 if(!window.L){document.getElementById('notice').textContent=t('Mapu nelze načíst. Zkontrolujte připojení k internetu.');}
 else{
  const map=L.map('map',{rotate:true,rotateControl:false,touchRotate:false,shiftKeyRotate:false}).setView([49.8,15.5],7);
- L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> '+t('přispěvatelé')}).addTo(map);
+ const streetLayer=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
+  maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> '+t('přispěvatelé')
+ });
+ const topoTiles='https://tile.opentopomap.org/{z}/{x}/{y}.png';
+ const topoMaxZoom=17;
+ const topoAttribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> '+t('přispěvatelé')+
+  ', SRTM | &copy; <a href="https://opentopomap.org/about" target="_blank">OpenTopoMap</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank">CC BY-SA</a>)';
+ const topoLayer=L.tileLayer(topoTiles,{maxNativeZoom:topoMaxZoom,maxZoom:19,attribution:topoAttribution});
+ const baseLayerKey='suitoride.mainMap.layer';
+ let lastLayer;
+ try{lastLayer=localStorage.getItem(baseLayerKey);}catch{}
+ L.control.layers({'OpenStreetMap':streetLayer,[t('Mapa s vrstevnicemi')]:topoLayer},null,{position:'bottomleft'}).addTo(map);
+
+ let topoTileLoaded=false, fallingBack=false;
+ topoLayer.on('loading',()=>{topoTileLoaded=false;});
+ topoLayer.on('tileload',()=>{topoTileLoaded=true;});
+ topoLayer.on('load',()=>{
+  if(topoTileLoaded||!map.hasLayer(topoLayer))return;
+  fallingBack=true;
+  map.removeLayer(topoLayer);
+  streetLayer.addTo(map);
+  fallingBack=false;
+ });
+
+ (lastLayer==='street'?streetLayer:topoLayer).addTo(map);
+ map.on('baselayerchange',event=>{
+  updateNavigationBaseLayer(event.layer===topoLayer);
+  if(fallingBack)return;
+  try{localStorage.setItem(baseLayerKey,event.layer===topoLayer?'topo':'street');}catch{}
+ });
  const overview=L.map('overview',{zoomControl:false,attributionControl:false,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,touchZoom:false}).setView([49.8,15.5],7);
  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(overview);
  let overviewLine=null,overviewRider=null;
@@ -110,12 +139,23 @@ else{
     navLoaded=true;naverror.style.display='none';
     nav.addSource('ride-route',{type:'geojson',data:{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:[]}}});
     nav.addLayer({id:'ride-route-line',type:'line',source:'ride-route',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#007963','line-width':5}});
+    updateNavigationBaseLayer(map.hasLayer(topoLayer));
     updateNavRoute();updateNavPosition(false);
     for(const [id,peer] of peers)updateNavPeer(id,peer);
     renderReference();
    });
    nav.on('error',e=>{if(!navLoaded){naverror.textContent=t('Navigační mapu se nepodařilo načíst. Zkontrolujte internetové připojení.');naverror.style.display='block';}});
   }catch(e){nav=null;naverror.textContent=t('Navigační pohled není dostupný: ')+e.message;naverror.style.display='block';}
+ }
+ function updateNavigationBaseLayer(showContours){
+  if(!navLoaded)return;
+  const layerId='navigation-topographic';
+  if(nav.getLayer(layerId)){
+   nav.setLayoutProperty(layerId,'visibility',showContours?'visible':'none');
+  }else if(showContours){
+   nav.addSource(layerId,{type:'raster',tiles:[topoTiles],tileSize:256,maxzoom:topoMaxZoom,attribution:topoAttribution});
+   nav.addLayer({id:layerId,type:'raster',source:layerId},'ride-route-line');
+  }
  }
  function updateNavRoute(){
   if(!navLoaded)return;
