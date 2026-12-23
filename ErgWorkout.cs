@@ -65,7 +65,9 @@ internal sealed record ErgPreferences(int Ftp, ErgInterval[] CustomIntervals, Er
 {
     static string PathName => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SuitoRide", "erg.json");
 
-    public static ErgPreferences Load()
+    public static ErgPreferences Load() => LoadSaved() ?? new(200, [new(300, 55, true)]);
+
+    public static ErgPreferences? LoadSaved()
     {
         try
         {
@@ -81,7 +83,7 @@ internal sealed record ErgPreferences(int Ftp, ErgInterval[] CustomIntervals, Er
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
-        return new(200, [new(300, 55, true)]);
+        return null;
     }
 
     public void Save()

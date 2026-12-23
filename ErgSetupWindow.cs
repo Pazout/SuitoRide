@@ -30,6 +30,7 @@ internal sealed class ErgSetupWindow : SuitoDialog
     readonly ActionButton remove = new(ButtonIcons.Trash, "Odebrat interval");
 
     public (ErgWorkout Workout, int Ftp)? Selection { get; private set; }
+    public event Action<int>? FtpSaved;
     public bool RampTestRequested { get; private set; }
 
     public ErgSetupWindow(ErgPreferences preferences, RideHistoryStore historyStore)
@@ -183,6 +184,7 @@ internal sealed class ErgSetupWindow : SuitoDialog
             message.Text = UiText.Get("Nastavení ERG se nepodařilo uložit.");
             return null;
         }
+        FtpSaved?.Invoke(result.Ftp);
         savedDraft = result.CustomIntervals;
         savedWorkouts = result.SavedWorkouts!;
         if (selected > DraftIndex)

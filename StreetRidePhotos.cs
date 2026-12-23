@@ -38,7 +38,7 @@ internal sealed record StreetPhotoFrame(StreetPhoto Photo, byte[] Jpeg)
         }
         var image = new RenderTargetBitmap(width, height + footer, 96, 96, PixelFormats.Pbgra32);
         image.Render(visual);
-        var encoder = new JpegBitmapEncoder { QualityLevel = 92 };
+        var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(image));
         string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
@@ -94,12 +94,12 @@ internal sealed class StreetRidePhotos(string token)
         if (first == null && last == null) return;
 
         Directory.CreateDirectory(folder);
-        first?.Save(Path.Combine(folder, "01-start.jpg"));
-        last?.Save(Path.Combine(folder, "02-finish.jpg"));
+        first?.Save(Path.Combine(folder, "01-start.png"));
+        last?.Save(Path.Combine(folder, "02-finish.png"));
         File.WriteAllText(Path.Combine(folder, "CC-BY-SA.txt"), string.Join(Environment.NewLine, new[]
         {
-            first == null ? null : $"01-start.jpg | {first.Photo.Credit} | {first.Photo.Source}",
-            last == null ? null : $"02-finish.jpg | {last.Photo.Credit} | {last.Photo.Source}",
+            first == null ? null : $"01-start.png | {first.Photo.Credit} | {first.Photo.Source}",
+            last == null ? null : $"02-finish.png | {last.Photo.Credit} | {last.Photo.Source}",
             StreetPhoto.LicenseUrl,
             "Changes: resized and attribution added."
         }.OfType<string>()));

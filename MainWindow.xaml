@@ -9,7 +9,7 @@
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="4*"/>
       <RowDefinition Height="Auto"/>
-      <RowDefinition Height="*" MinHeight="47" MaxHeight="104"/>
+      <RowDefinition Height="*" MinHeight="70" MaxHeight="104"/>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
@@ -59,58 +59,80 @@
         <TextBlock x:Name="MapStatus" Grid.Column="2" Text="{local:Ui 'Načítám mapu…'}" Foreground="#99b2bf" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
       </Grid>
     </StackPanel>
-    <WrapPanel x:Name="MapControls" Grid.Row="1">
-      <local:ActionButton x:Name="TrainerButton" Content="{local:Ui 'Trenažér', Prompt=True}" Icon="{x:Static local:ButtonIcons.Bike}" Background="#12485A" Tag="#185D72" Click="OpenTrainer"/>
-      <local:ActionButton x:Name="HeartRateButton" Content="{local:Ui 'Hrudní pás', Prompt=True}" Icon="{x:Static local:ButtonIcons.Heart}" Background="#722D49" Tag="#8D3859" Click="OpenHeartRate"/>
-      <local:ActionButton x:Name="SramButton" Content="{local:Ui 'SRAM AXS', Prompt=True}" Icon="{x:Static local:ButtonIcons.Battery}" Click="OpenSram"/>
-      <local:ActionButton Content="{local:Ui 'Zobrazit celou trasu'}" Icon="{x:Static local:ButtonIcons.Fit}" ToolTip="{local:Ui 'Platí pro hlavní mapu'}" Click="FitMap"/>
-      <local:ActionButton Content="{local:Ui 'Sledovat jezdce'}" Icon="{x:Static local:ButtonIcons.Follow}" ToolTip="{local:Ui 'Platí pro hlavní mapu'}" Click="FollowRider"/>
-      <local:ActionButton Content="{local:Ui 'Navigační pohled'}" Icon="{x:Static local:ButtonIcons.Navigate}" Click="ShowNavigation" ToolTip="{local:Ui 'Nakloněná mapa ve směru jízdy'}"/>
-      <local:ActionButton Content="{local:Ui 'Google 3D', Prompt=True}" Icon="{x:Static local:ButtonIcons.Cube}" Click="ShowGoogle3D" ToolTip="{local:Ui 'Letecký 3D pohled ve směru jízdy'}"/>
-      <local:ActionButton Content="{local:Ui 'Panorama'}" Icon="{x:Static local:ButtonIcons.Panorama}" Click="ShowPanorama"/>
-      <ComboBox x:Name="PanoramaProvider" Width="154" Margin="0,0,6,4" SelectedIndex="0"
-                SelectedValuePath="Tag" SelectionChanged="PanoramaProviderChanged" ToolTip="{local:Ui 'Poskytovatel panoramatu'}">
-        <ComboBoxItem Tag="off" Content="{local:Ui 'Panorama vypnuto'}"/>
-        <ComboBoxItem Tag="mapy" Content="Mapy.com"/>
-        <ComboBoxItem Tag="google" Content="Google Street View"/>
-        <ComboBoxItem Tag="mapillary" Content="Mapillary"/>
-      </ComboBox>
-      <CheckBox x:Name="RotateMap" IsChecked="True" Content="{local:Ui 'Mapa ve směru jízdy'}" ToolTip="{local:Ui 'Platí pro hlavní mapu'}" Foreground="White" VerticalAlignment="Center" Margin="0,0,6,4" Checked="SetMapRotation" Unchecked="SetMapRotation"/>
-    </WrapPanel>
+    <DockPanel Grid.Row="1">
+      <TextBlock x:Name="ConfiguredFtp" DockPanel.Dock="Right" Visibility="Collapsed"
+                 Foreground="#9ed4c7" FontWeight="SemiBold" FontSize="16"
+                 Margin="12,0,0,4" VerticalAlignment="Center"/>
+      <WrapPanel x:Name="MapControls">
+        <local:ActionButton x:Name="TrainerButton" Content="{local:Ui 'Trenažér', Prompt=True}" Icon="{x:Static local:ButtonIcons.Bike}" Background="#12485A" Tag="#185D72" Click="OpenTrainer"/>
+        <local:ActionButton x:Name="HeartRateButton" Content="{local:Ui 'Hrudní pás', Prompt=True}" Icon="{x:Static local:ButtonIcons.Heart}" Background="#722D49" Tag="#8D3859" Click="OpenHeartRate"/>
+        <local:ActionButton x:Name="SramButton" Content="{local:Ui 'SRAM AXS', Prompt=True}" Icon="{x:Static local:ButtonIcons.Battery}" Click="OpenSram"/>
+        <Border Background="#1c2c38" BorderBrush="#568D9C" BorderThickness="1" CornerRadius="3"
+                Padding="8,3" Margin="0,0,6,4" ToolTip="{local:Ui 'Režim hlavní mapy'}">
+          <StackPanel Orientation="Horizontal" AutomationProperties.Name="{local:Ui 'Režim hlavní mapy'}">
+            <RadioButton x:Name="OverviewMapMode" GroupName="MainMapMode" Content="{local:Ui 'Zobrazit celou trasu'}"
+                         Foreground="{StaticResource SuitoWindowForeground}" VerticalAlignment="Center"
+                         Margin="0,0,12,0" Checked="MainMapModeChanged"/>
+            <RadioButton x:Name="FollowMapMode" GroupName="MainMapMode" Content="{local:Ui 'Sledovat jezdce'}"
+                         Foreground="{StaticResource SuitoWindowForeground}" VerticalAlignment="Center"
+                         IsChecked="True" Checked="MainMapModeChanged"/>
+          </StackPanel>
+        </Border>
+        <local:ActionButton Content="{local:Ui 'Navigační pohled'}" Icon="{x:Static local:ButtonIcons.Navigate}" Click="ShowNavigation" ToolTip="{local:Ui 'Nakloněná mapa ve směru jízdy'}"/>
+        <local:ActionButton Content="{local:Ui 'Google 3D', Prompt=True}" Icon="{x:Static local:ButtonIcons.Cube}" Click="ShowGoogle3D" ToolTip="{local:Ui 'Letecký 3D pohled ve směru jízdy'}"/>
+        <local:ActionButton Content="{local:Ui 'Panorama'}" Icon="{x:Static local:ButtonIcons.Panorama}" Click="ShowPanorama"/>
+        <ComboBox x:Name="PanoramaProvider" Width="154" Margin="0,0,6,4" SelectedIndex="0"
+                  SelectedValuePath="Tag" SelectionChanged="PanoramaProviderChanged" ToolTip="{local:Ui 'Poskytovatel panoramatu'}">
+          <ComboBoxItem Tag="off" Content="{local:Ui 'Panorama vypnuto'}"/>
+          <ComboBoxItem Tag="mapy" Content="Mapy.com"/>
+          <ComboBoxItem Tag="google" Content="Google Street View"/>
+          <ComboBoxItem Tag="mapillary" Content="Mapillary"/>
+        </ComboBox>
+      </WrapPanel>
+    </DockPanel>
     <wv:WebView2 x:Name="MapView" Grid.Row="2" Margin="0,0,0,6"/>
-    <Viewbox Grid.Row="3" Margin="0,0,0,3" StretchDirection="DownOnly" HorizontalAlignment="Left">
-      <StackPanel Orientation="Horizontal">
-        <TextBlock Text="{local:Ui 'Sklon trasy'}" FontWeight="SemiBold" Margin="0,0,10,0" VerticalAlignment="Center"/>
-        <ItemsControl x:Name="GradeLegend" VerticalAlignment="Center">
-          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate>
-              <StackPanel Orientation="Horizontal" Margin="0,0,10,0">
-                <Border Background="{Binding Color}" Width="10" Height="10" CornerRadius="2" Margin="0,0,4,0"/>
-                <TextBlock Text="{Binding Label}" FontSize="12"/>
-              </StackPanel>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-        <StackPanel Orientation="Horizontal" Margin="0,0,10,0" VerticalAlignment="Center">
-          <Line x:Name="SpeedLegendLine" X1="0" X2="18" Y1="1" Y2="1" StrokeThickness="2" VerticalAlignment="Center" Margin="0,0,4,0"/>
-          <TextBlock x:Name="SpeedLegendLabel" FontSize="12"/>
+    <DockPanel Grid.Row="3" Margin="0,0,0,3">
+      <TextBlock x:Name="AscentReadout" DockPanel.Dock="Right" Visibility="Collapsed"
+                 Margin="10,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#9ed4c7"/>
+      <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="{local:Ui 'Sklon trasy'}" FontWeight="SemiBold" Margin="0,0,10,0" VerticalAlignment="Center"/>
+          <ItemsControl x:Name="GradeLegend" VerticalAlignment="Center">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <StackPanel Orientation="Horizontal" Margin="0,0,10,0">
+                  <Border Background="{Binding Color}" Width="10" Height="10" CornerRadius="2" Margin="0,0,4,0"/>
+                  <TextBlock Text="{Binding Label}" FontSize="12"/>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <StackPanel Orientation="Horizontal" Margin="0,0,10,0" VerticalAlignment="Center">
+            <Line x:Name="SpeedLegendLine" X1="0" X2="18" Y1="1" Y2="1" StrokeThickness="2" VerticalAlignment="Center" Margin="0,0,4,0"/>
+            <TextBlock x:Name="SpeedLegendLabel" FontSize="12"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Line x:Name="HeartRateLegendLine" X1="0" X2="18" Y1="1" Y2="1" StrokeThickness="2" VerticalAlignment="Center" Margin="0,0,4,0"/>
+            <TextBlock x:Name="HeartRateLegendLabel" FontSize="12"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Margin="10,0,10,0" VerticalAlignment="Center">
+            <Line x:Name="CadenceLegendLine" X1="0" X2="18" Y1="1" Y2="1" StrokeThickness="2" VerticalAlignment="Center" Margin="0,0,4,0"/>
+            <TextBlock x:Name="CadenceLegendLabel" FontSize="12"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Line x:Name="PowerLegendLine" X1="0" X2="18" Y1="1" Y2="1" StrokeThickness="2" VerticalAlignment="Center" Margin="0,0,4,0"/>
+            <TextBlock x:Name="PowerLegendLabel" FontSize="12"/>
+          </StackPanel>
         </StackPanel>
-        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-          <Line x:Name="HeartRateLegendLine" X1="0" X2="18" Y1="1" Y2="1" StrokeThickness="2" VerticalAlignment="Center" Margin="0,0,4,0"/>
-          <TextBlock x:Name="HeartRateLegendLabel" FontSize="12"/>
-        </StackPanel>
-        <StackPanel Orientation="Horizontal" Margin="10,0,10,0" VerticalAlignment="Center">
-          <Line x:Name="CadenceLegendLine" X1="0" X2="18" Y1="1" Y2="1" StrokeThickness="2" VerticalAlignment="Center" Margin="0,0,4,0"/>
-          <TextBlock x:Name="CadenceLegendLabel" FontSize="12"/>
-        </StackPanel>
-        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-          <Line x:Name="PowerLegendLine" X1="0" X2="18" Y1="1" Y2="1" StrokeThickness="2" VerticalAlignment="Center" Margin="0,0,4,0"/>
-          <TextBlock x:Name="PowerLegendLabel" FontSize="12"/>
-        </StackPanel>
-      </StackPanel>
-    </Viewbox>
-    <Grid Grid.Row="4" Background="#1c2c38">
+      </Viewbox>
+    </DockPanel>
+    <Grid Grid.Row="4">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="3*"/>
+        <ColumnDefinition Width="*" MinWidth="190" MaxWidth="350"/>
+      </Grid.ColumnDefinitions>
+      <Grid Background="#1c2c38">
       <Grid.RowDefinitions>
         <RowDefinition Height="*"/>
         <RowDefinition Height="Auto"/>
@@ -121,19 +143,44 @@
               ToolTip="{local:Ui 'Mimo jízdu klikni nebo táhni po profilu. Dvojklik otevře úpravu trasy. Náhled ukončíš klávesou Esc.'}"/>
       <Canvas x:Name="ProfileDistanceAxis" Grid.Row="1" Height="19" ClipToBounds="True"
               Visibility="Collapsed" IsHitTestVisible="False"/>
+      </Grid>
+      <Border x:Name="RideSplitPanel" Panel.ZIndex="1" Visibility="Collapsed"
+              HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8,0"
+              Background="#005A4C" BorderBrush="#FFD166" BorderThickness="2" CornerRadius="6"
+              Padding="18,9" IsHitTestVisible="False">
+        <Viewbox Stretch="Uniform" StretchDirection="DownOnly">
+          <TextBlock x:Name="RideSplitText" Foreground="White" FontSize="22" FontWeight="Bold"
+                     AutomationProperties.LiveSetting="Polite"/>
+        </Viewbox>
+      </Border>
+      <Button Grid.Column="1" Style="{x:Null}" Click="ChangeZoomProfileRange" Margin="8,0,0,0" Padding="6,1"
+              Background="#1c2c38" BorderBrush="#568D9C" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+              AutomationProperties.Name="{local:Ui 'Sklon trasy'}"
+              ToolTip="{local:Ui 'Kliknutím změň dosah profilu. Bílá čára označuje aktuální polohu.'}">
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+          <TextBlock x:Name="Grade" Text="— %" Foreground="{StaticResource SuitoWindowForeground}" FontSize="18" FontWeight="Bold"/>
+          <TextBlock x:Name="ZoomEndGrade" Text="— %" Foreground="{StaticResource SuitoWindowForeground}" FontSize="18"
+                     FontWeight="Bold" HorizontalAlignment="Right" ToolTip="{local:Ui 'Sklon na konci profilu'}"/>
+          <Canvas x:Name="ZoomProfile" Grid.Row="1" ClipToBounds="True" SizeChanged="ZoomProfileSizeChanged"/>
+          <Border Grid.Row="2" BorderBrush="#568D9C" BorderThickness="0,1,0,0">
+            <Grid>
+              <TextBlock Text="{local:Ui 'Teď'}" Foreground="#99b2bf" FontSize="11"/>
+              <TextBlock x:Name="ZoomProfileDistance" HorizontalAlignment="Right" Foreground="#99b2bf" FontSize="11"/>
+            </Grid>
+          </Border>
+        </Grid>
+      </Button>
     </Grid>
-    <Border x:Name="RideSplitPanel" Grid.Row="4" Panel.ZIndex="1" Visibility="Collapsed"
-            HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8,0"
-            Background="#F01B303E" BorderBrush="#568D9C" BorderThickness="1" CornerRadius="6"
-            Padding="14,3" IsHitTestVisible="False">
-      <TextBlock x:Name="RideSplitText" Foreground="White" FontSize="14" FontWeight="SemiBold"
-                 AutomationProperties.LiveSetting="Polite"/>
-    </Border>
     <ProgressBar x:Name="Progress" Grid.Row="5" Height="6" Margin="0,4,0,6" Maximum="100"/>
     <Grid Grid.Row="6">
       <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
       <StackPanel Grid.Column="0">
-        <UniformGrid Columns="6">
+        <UniformGrid Columns="5">
           <StackPanel>
             <TextBlock Text="{local:Ui 'VÝKON'}" Foreground="#99b2bf"/>
             <TextBlock x:Name="Power" Text="— W" FontSize="20"/>
@@ -147,21 +194,6 @@
             <TextBlock x:Name="HeartRateActivity" Visibility="Collapsed" Foreground="#F5BE5B" TextWrapping="Wrap" TextTrimming="None"/>
           </StackPanel>
           <StackPanel><TextBlock Text="{local:Ui 'ČAS JÍZDY'}" Foreground="#99b2bf"/><TextBlock x:Name="Elapsed" Text="00:00:00" FontSize="20"/></StackPanel>
-          <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
-            <StackPanel>
-              <TextBlock x:Name="ZoomProfileLabel" Foreground="#99b2bf"/>
-              <StackPanel Orientation="Horizontal">
-                <TextBlock x:Name="Grade" Text="— %" FontSize="20" VerticalAlignment="Center"/>
-                <Button Click="ChangeZoomProfileRange" Padding="0" Margin="8,0,0,0" Background="#1c2c38"
-                        AutomationProperties.Name="{Binding Text, ElementName=ZoomProfileLabel}"
-                        ToolTip="{local:Ui 'Kliknutím změň dosah profilu. Bílá čára označuje aktuální polohu.'}">
-                  <Canvas x:Name="ZoomProfile" Width="108" Height="42" ClipToBounds="True" SizeChanged="DrawProfile"/>
-                </Button>
-                <TextBlock x:Name="ZoomEndGrade" Text="— %" FontSize="16" Margin="8,0,0,0" VerticalAlignment="Center"
-                           ToolTip="{local:Ui 'Sklon na konci profilu'}"/>
-              </StackPanel>
-            </StackPanel>
-          </Viewbox>
         </UniformGrid>
         <DockPanel Margin="0,2,0,0">
           <TextBlock x:Name="ReferenceStatus" DockPanel.Dock="Right" MaxWidth="220" Margin="12,0,0,0" FontWeight="SemiBold" Visibility="Collapsed"/>

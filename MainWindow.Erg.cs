@@ -13,6 +13,12 @@ public partial class MainWindow
     static readonly TimeSpan ErgTelemetryTimeout = TimeSpan.FromSeconds(5);
     bool ergRunning;
 
+    void ShowConfiguredFtp(int? watts)
+    {
+        ConfiguredFtp.Text = watts is int value ? $"FTP {value} W" : "";
+        ConfiguredFtp.Visibility = watts.HasValue ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     async void OpenErgWorkout(object sender, RoutedEventArgs e)
     {
         if (riding || starting || ticking || ergRunning || installingUpdate) return;
@@ -23,6 +29,7 @@ public partial class MainWindow
         }
 
         var setup = new ErgSetupWindow(ErgPreferences.Load(), historyStore) { Owner = this };
+        setup.FtpSaved += watts => ShowConfiguredFtp(watts);
         if (setup.ShowDialog() != true) return;
         bool rampTest = setup.RampTestRequested;
         if (!rampTest && setup.Selection == null) return;
@@ -353,7 +360,7 @@ public partial class MainWindow
     bool HasFreshRampTelemetry(DateTime now) =>
         FtpRampTest.IsFresh(now, lastData) && FtpRampTest.IsFresh(now, powerReceived);
 
-    static string OfferFtpResult(ErgLiveWindow live, FtpTestMeasurement measurement, bool finishedRamp)
+    string OfferFtpResult(ErgLiveWindow live, FtpTestMeasurement measurement, bool finishedRamp)
     {
         int estimate = measurement.EstimatedWatts;
         var settings = ErgPreferences.Load();
@@ -366,6 +373,7 @@ public partial class MainWindow
         try
         {
             (settings with { Ftp = estimate }).Save();
+            ShowConfiguredFtp(estimate);
             return result + " " + UiText.Get("Nastavení uloženo.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

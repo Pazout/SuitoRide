@@ -13,7 +13,7 @@ public partial class MainWindow
     void UpdateRideSnapshot()
     {
         if (session == null || rideSnapshot != null ||
-            distance < rideStartDistance + (route[^1].D - rideStartDistance) / 2) return;
+            distance < rideStartDistance + (route[^1].D - rideStartDistance) * (2d / 3)) return;
 
         rideSnapshot = CaptureRideSnapshotAsync();
     }

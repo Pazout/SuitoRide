@@ -63,7 +63,6 @@ public partial class MainWindow
         PowerLegendLine.Stroke = ProfilePowerBrush;
         PowerLegendLine.StrokeDashArray = ProfilePowerDashes;
         UpdateProfileLegendScales();
-        UpdateZoomProfileLabel();
     }
 
     void UpdateProfileLegendScales()

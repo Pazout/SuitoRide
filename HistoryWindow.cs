@@ -180,6 +180,14 @@ internal sealed class HistoryWindow : SuitoDialog
                     status.Text += " " + UiText.Get("Snímek z jízdy se nepodařilo uložit.");
                 }
             }
+            if (fit)
+            {
+                try { RideArchive.SaveMapillaryPhotos(dialog.FileName, store.PhotoFolder(ride.Id), overwrite: true); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    status.Text += " " + UiText.Get("Fotky z trasy se nepodařilo uložit.");
+                }
+            }
         }
         catch (Exception ex)
         {

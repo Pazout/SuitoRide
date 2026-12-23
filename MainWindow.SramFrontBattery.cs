@@ -69,7 +69,7 @@ public partial class MainWindow
             "Vyhledávání SRAM AXS selhalo.", "Čtu baterii SRAM AXS…",
             selected: battery.Selection, namePrefix: "SRAM ",
             includeDevice: device => !SramDeviceAssignedElsewhere(device, battery),
-            scanDuration: battery == sramFront ? null : TimeSpan.FromSeconds(30)) { Owner = (Window?)sramDialog ?? this };
+            scanDuration: battery == sramFront ? null : TimeSpan.FromSeconds(30)) { Owner = sramStatusWindow };
         dialog.UpdateConnection(battery.Selection != null, battery.Selection == null ? null : SramAuxBatteryLabel(battery));
         dialog.ConnectRequested += async selected =>
         {

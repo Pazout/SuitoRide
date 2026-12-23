@@ -162,9 +162,15 @@ public partial class MainWindow
             return (point.Lat, point.Lon, HeadingAt(meters));
         });
 
-    async Task SaveRidePhotosAsync(StreetRidePhotos photos, Guid rideId)
+    async Task SaveRidePhotosAsync(StreetRidePhotos photos, Guid rideId, string? archivedFit)
     {
-        try { await photos.SaveAsync(historyStore.PhotoFolder(rideId)); }
+        try
+        {
+            string folder = historyStore.PhotoFolder(rideId);
+            await photos.SaveAsync(folder);
+            if (archivedFit != null)
+                await Task.Run(() => RideArchive.SaveMapillaryPhotos(archivedFit, folder));
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or FormatException)
         {
             Status.Text += " " + UiText.Get("Fotky z trasy se nepodařilo uložit.");

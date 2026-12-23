@@ -37,7 +37,7 @@ public partial class MainWindow : Window
     bool riding,demo,ticking;
     readonly Stopwatch rideClock=new();
     double rideStartDistance;
-    public MainWindow(){InitializeComponent();SharedInstallButton.Visibility=MachineUpdates.IsSharedInstallation?Visibility.Collapsed:Visibility.Visible;InitializeProfileLegend();Language=System.Windows.Markup.XmlLanguage.GetLanguage(CultureInfo.CurrentCulture.IetfLanguageTag);Title=$"Suito Ride {typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "0.1.0"}";timer.Tick+=Tick;Closing+=HandleClosing;Loaded+=(_,_)=>{PlaceOnSecondaryMonitor();InitializeHeartRate();InitializeSram();RestoreRiderName();RestoreCadenceDrivetrain();InitMap();RestoreCatalog();RestoreRouteSmoothing();RestoreLastRoute();RestorePanoramaSpacing();AutoStartPanorama();trainerRestoreTask=RestoreTrainerAsync();StartHeartRateRestore();};Closed+=(_,_)=>{ResetStreetPhoto();sharedRide?.Shutdown();trainerConnection?.Cancel();StopPeripheralSearch();heartRateAttempt?.Cancel();DisconnectHeartRate();StopSramRead();StopSramAuxBatteries();StopSramGear();DisconnectCore();};}
+    public MainWindow(){InitializeComponent();ShowConfiguredFtp(ErgPreferences.LoadSaved()?.Ftp);SharedInstallButton.Visibility=MachineUpdates.IsSharedInstallation?Visibility.Collapsed:Visibility.Visible;InitializeProfileLegend();Language=System.Windows.Markup.XmlLanguage.GetLanguage(CultureInfo.CurrentCulture.IetfLanguageTag);Title=$"Suito Ride {typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "0.1.0"}";timer.Tick+=Tick;Closing+=HandleClosing;Loaded+=(_,_)=>{PlaceOnSecondaryMonitor();InitializeHeartRate();InitializeSram();RestoreRiderName();RestoreCadenceDrivetrain();InitMap();RestoreCatalog();RestoreRouteSmoothing();RestoreLastRoute();RestorePanoramaSpacing();AutoStartPanorama();trainerRestoreTask=RestoreTrainerAsync();StartHeartRateRestore();};Closed+=(_,_)=>{ResetStreetPhoto();sharedRide?.Shutdown();trainerConnection?.Cancel();StopPeripheralSearch();heartRateAttempt?.Cancel();DisconnectHeartRate();StopSramRead();StopSramAuxBatteries();StopSramGear();DisconnectCore();};}
     bool installingUpdate;
     async void CheckForUpdates(object sender,RoutedEventArgs e)
     {
@@ -206,30 +206,29 @@ public partial class MainWindow : Window
     void ChangeZoomProfileRange(object sender, RoutedEventArgs e)
     {
         zoomDistanceIndex = (zoomDistanceIndex + 1) % ZoomDistances.Length;
-        UpdateZoomProfileLabel();
         DrawZoomProfile();
     }
 
-    void UpdateZoomProfileLabel() =>
-        ZoomProfileLabel.Text = UiText.Format($"SKLON · DALŠÍCH {ZoomDistances[zoomDistanceIndex]} m");
+    void ZoomProfileSizeChanged(object sender, SizeChangedEventArgs e) => DrawZoomProfile();
 
     void DrawZoomProfile()
     {
-        if (route.Count < 2)
+        int range = ZoomDistances[zoomDistanceIndex];
+        double start = DisplayDistance;
+        double ahead = route.Count < 2 ? range : Math.Clamp(route[^1].D - start, 0, range);
+        ZoomProfileDistance.Text = UiText.Format($"Za {ahead:F0} m");
+        if (route.Count < 2 || ahead <= 0)
         {
             ZoomProfile.Children.Clear();
             ZoomEndGrade.Text = "— %";
-            ZoomEndGrade.ClearValue(System.Windows.Controls.TextBlock.ForegroundProperty);
+            ZoomEndGrade.Foreground = Grade.Foreground;
             return;
         }
 
-        double meters = DisplayDistance;
-        int range = ZoomDistances[zoomDistanceIndex];
-        double end = Math.Min(route[^1].D, meters + range);
+        double end = start + ahead;
         double endGrade = SlopeAt(end);
         ZoomEndGrade.Text = $"{endGrade:F1} %";
         ZoomEndGrade.Foreground = GradeBrush(endGrade);
-        double start = end > meters ? meters : Math.Max(0, end - range);
         DrawProfileRange(ZoomProfile, start, end);
     }
     void DrawProfileRange(System.Windows.Controls.Canvas canvas,double start,double end)
@@ -601,7 +600,7 @@ public partial class MainWindow : Window
             MapView.CoreWebView2.Settings.AreDefaultContextMenusEnabled=false;
             MapView.CoreWebView2.WebMessageReceived+=(_,e)=>{
                 string message=e.TryGetWebMessageAsString();
-                if(message=="ready"){mapReady=true;MapStatus.Text=UiText.Get("Poloha na mapě vychází z ujeté vzdálenosti.");SendRiderName();SendRoute();SendMap(new{type="rotate",enabled=RotateMap.IsChecked==true});SendMap(new{type="ride-layout",active=riding,fitMainMap=riding&&navigationMode});SendViewMode();foreach(var other in otherRiders.Values.ToArray())ShowOtherRider(other);UpdateStreetView(true);}
+                if(message=="ready"){mapReady=true;MapStatus.Text=UiText.Get("Poloha na mapě vychází z ujeté vzdálenosti.");SendRiderName();SendMainMapMode();SendRoute();SendMap(new{type="ride-layout",active=riding});SendViewMode();foreach(var other in otherRiders.Values.ToArray())ShowOtherRider(other);UpdateStreetView(true);}
                 else StreetPhotoStatus(message);
             };
             MapView.CoreWebView2.NavigationCompleted+=(_,e)=>{if(!e.IsSuccess)MapStatus.Text=UiText.Get("Mapu se nepodařilo načíst. Zkontrolujte připojení a WebView2 Runtime.");};
@@ -630,8 +629,13 @@ public partial class MainWindow : Window
         sharedRide?.Publish(distance,riding);
         UpdateStreetView();
     }
-    void FitMap(object s,RoutedEventArgs e)=>SendMap(new{type="fit"});
-    void FollowRider(object s,RoutedEventArgs e)=>SendMap(new{type="follow"});
+    void MainMapModeChanged(object sender, RoutedEventArgs e) => SendMainMapMode();
+
+    void SendMainMapMode()
+    {
+        if (mapReady)
+            SendMap(new { type = "main-map-mode", follow = FollowMapMode.IsChecked == true });
+    }
     void SendViewMode()
     {
         if(activeGoogle3DKey!=null)
@@ -720,7 +724,7 @@ public partial class MainWindow : Window
 
     void ActivateGoogle3D(string key)
     {
-        if (activeGoogle3DKey == null) RotateMap.IsChecked = false;
+        if (activeGoogle3DKey == null) OverviewMapMode.IsChecked = true;
         if (IsStreetPhotoProvider(streetProvider)) ResetStreetPhoto();
         mapOnlyMode = false;
         activeGoogle3DKey = key;
@@ -900,7 +904,6 @@ public partial class MainWindow : Window
         double x=Math.Cos(lat1)*Math.Sin(lat2)-Math.Sin(lat1)*Math.Cos(lat2)*Math.Cos(dlon);
         return (Math.Atan2(y,x)/rad+360)%360;
     }
-    void SetMapRotation(object s,RoutedEventArgs e)=>SendMap(new{type="rotate",enabled=RotateMap.IsChecked==true});
     bool updatingPanoramaPicker;
 
     void SetPanoramaPicker(string provider)
@@ -1029,9 +1032,8 @@ public partial class MainWindow : Window
         bool adjustDemoSpeed = active && demo;
         Speed.Cursor = adjustDemoSpeed ? System.Windows.Input.Cursors.Hand : null;
         Speed.ToolTip = adjustDemoSpeed ? UiText.Get("Levé kliknutí přidá 5 km/h, pravé ubere 5 km/h.") : null;
-        bool fitMainMap=active && navigationMode;
-        if(fitMainMap)RotateMap.IsChecked=false;
-        SendMap(new{type="ride-layout",active,fitMainMap});
+        if (active && navigationMode) OverviewMapMode.IsChecked = true;
+        SendMap(new { type = "ride-layout", active });
         sharedRide?.Publish(distance,active);
         StartButton.Visibility=active?Visibility.Collapsed:Visibility.Visible;
         DemoButton.Visibility=active?Visibility.Collapsed:Visibility.Visible;
@@ -1165,7 +1167,13 @@ public partial class MainWindow : Window
             RetrySaveButton.Visibility=Visibility.Visible;
             status = UiText.Get(" Jízdu se nepodařilo uložit. Použij tlačítko Uložit čekající jízdu.");
         }
-        if (result is "Dokončeno" or "Ukončeno") ShowRideSummary(record);
+        if (result is "Dokončeno" or "Ukončeno")
+        {
+            double ascent = elevationProfile == null
+                ? 0
+                : elevationProfile.AscentAt(rideStartDistance + record.DistanceMeters) - elevationProfile.AscentAt(rideStartDistance);
+            ShowRideSummary(record, ascent);
+        }
         return status;
     }
     void RetrySaveRide(object s,RoutedEventArgs e)
@@ -1184,8 +1192,6 @@ public partial class MainWindow : Window
         string status = UiText.Get("Jízda uložena do historie.");
         var photos=pendingStreetPhotos;
         pendingStreetPhotos=null;
-        if (photos?.HasRequests == true)
-            ridePhotoSaves = Task.WhenAll(ridePhotoSaves, SaveRidePhotosAsync(photos, ride.Id));
         var snapshot=pendingRideSnapshot;
         pendingRideSnapshot=null;
         string? archivedFit = null;
@@ -1198,6 +1204,8 @@ public partial class MainWindow : Window
         {
             status += " " + UiText.Get("Kopii FIT se nepodařilo uložit: ") + ex.Message;
         }
+        if (photos?.HasRequests == true)
+            ridePhotoSaves = Task.WhenAll(ridePhotoSaves, SaveRidePhotosAsync(photos, ride.Id, archivedFit));
         if (snapshot != null)
             ridePhotoSaves = Task.WhenAll(ridePhotoSaves, SaveRideSnapshotAsync(snapshot, ride, archivedFit));
         QueueStravaUpload(ride);
@@ -1302,17 +1310,10 @@ public partial class MainWindow : Window
     void UpdateRouteInfo()=>UpdateRouteInfo(LoadCompletedRideCounts());
     void UpdateRouteInfo(CompletedRideCounts? counts)
     {
-        if(route.Count<2)return;
+        if(route.Count<2 || elevationProfile is not { } profile)return;
         var completed=counts?.ForRoute(routeHasUnsavedEdits ? null : routeSourcePath,RouteName.Text);
         string count=completed is int total ? UiText.Format($"Dokončeno: {total}×") : UiText.Get("Historie nedostupná");
-        double ascent=0, descent=0;
-        for(int i=1;i<route.Count;i++)
-        {
-            double change=route[i].Ele-route[i-1].Ele;
-            if(change>0)ascent+=change;
-            else descent-=change;
-        }
-        RouteInfo.Text=UiText.Format($"{count} · {route[^1].D/1000:F1} km · +{ascent:F0} / −{descent:F0} m · {route.Count} bodů · výška {route.Min(p=>p.Ele):F0}–{route.Max(p=>p.Ele):F0} m");
+        RouteInfo.Text=UiText.Format($"{count} · {route[^1].D/1000:F1} km · +{profile.TotalAscent:F0} / −{profile.TotalDescent:F0} m · {route.Count} bodů · výška {route.Min(p=>p.Ele):F0}–{route.Max(p=>p.Ele):F0} m");
     }
     List<Pt> CreateEditedRoute(double start, double end, bool reverse)
     {

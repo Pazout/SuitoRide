@@ -6,6 +6,7 @@ internal sealed class ElevationProfile
     readonly double[] distances;
     readonly double[] elevations;
     readonly double[] integratedElevations;
+    readonly double[] accumulatedAscent;
 
     public ElevationProfile(IEnumerable<(double Distance, double Elevation)> points)
     {
@@ -13,13 +14,33 @@ internal sealed class ElevationProfile
         distances = new double[samples.Length];
         elevations = new double[samples.Length];
         integratedElevations = new double[samples.Length];
+        accumulatedAscent = new double[samples.Length];
         for (int i = 0; i < samples.Length; i++)
         {
             (distances[i], elevations[i]) = samples[i];
             if (i > 0)
+            {
                 integratedElevations[i] = integratedElevations[i - 1] +
                     (distances[i] - distances[i - 1]) * (elevations[i] + elevations[i - 1]) / 2;
+                accumulatedAscent[i] = accumulatedAscent[i - 1] + Math.Max(0, elevations[i] - elevations[i - 1]);
+            }
         }
+    }
+
+    public double TotalAscent => accumulatedAscent[^1];
+    public double TotalDescent => Math.Max(0, TotalAscent - (elevations[^1] - elevations[0]));
+
+    public double AscentAt(double distance)
+    {
+        if (distance <= distances[0]) return 0;
+        if (distance >= distances[^1]) return TotalAscent;
+
+        int index = Array.BinarySearch(distances, distance);
+        if (index >= 0) return accumulatedAscent[index];
+        int right = ~index;
+        int left = right - 1;
+        double fraction = (distance - distances[left]) / (distances[right] - distances[left]);
+        return accumulatedAscent[left] + fraction * (accumulatedAscent[right] - accumulatedAscent[left]);
     }
 
     public double At(double distance)

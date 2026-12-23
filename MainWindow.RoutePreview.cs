@@ -86,8 +86,17 @@ public partial class MainWindow
         double slope = SlopeAt(DisplayDistance);
         Grade.Text = $"{slope:F1} %";
         Grade.Foreground = GradeBrush(slope);
+        if (elevationProfile is { } profile)
+        {
+            AscentReadout.Text = UiText.Format($"Nastoupáno {profile.AscentAt(DisplayDistance):F0} z {profile.TotalAscent:F0} m");
+            AscentReadout.Visibility = System.Windows.Visibility.Visible;
+        }
+        double totalKm = route[^1].D / 1000;
+        double riddenKm = distance / 1000;
+        double remainingKm = Math.Max(0, totalKm - riddenKm);
         RideInfo.Text = profilePreviewDistance is double meters
-            ? UiText.Format($"Náhled trasy · {meters/1000:F2} z {route[^1].D/1000:F2} km")
-            : $"Ujeto {distance/1000:F2} z {route[^1].D/1000:F2} km" + (demo ? UiText.Get(" · ukázková jízda") : "");
+            ? UiText.Format($"Náhled trasy · {meters / 1000:F2} z {totalKm:F2} km")
+            : UiText.Format($"Ujeto {riddenKm:F2} z {totalKm:F2} km · Zbývá {remainingKm:F2} km") +
+                (demo ? UiText.Get(" · ukázková jízda") : "");
     }
 }

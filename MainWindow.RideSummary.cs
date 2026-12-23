@@ -40,7 +40,7 @@ public partial class MainWindow
         RideSplitPanel.Visibility = Visibility.Collapsed;
     }
 
-    void ShowRideSummary(RideRecord ride)
+    void ShowRideSummary(RideRecord ride, double ascent)
     {
         if (!IsVisible) return;
 
@@ -72,6 +72,7 @@ public partial class MainWindow
         var stats = new UniformGrid { Columns = 2 };
         AddStat("Vzdálenost", ride.DistanceDisplay);
         AddStat("Čas", ride.DurationDisplay);
+        AddStat("Celkem nastoupáno", $"{ascent:F0} m");
         AddStat("Průměrná rychlost", ride.AverageSpeedDisplay);
         AddStat("Průměrný výkon", ride.PowerDisplay);
         if (ride.Samples?.Average(s => s.HeartRateBpm) is double bpm)

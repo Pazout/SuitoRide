@@ -48,10 +48,36 @@ internal sealed class RideArchive
 
     internal static void SaveSnapshot(string fitPath, byte[] png, bool overwrite = false)
     {
-        string target = Path.ChangeExtension(fitPath, ".png");
+        WriteAttachment(Path.ChangeExtension(fitPath, ".png"), png, overwrite);
+    }
+
+    static void WriteAttachment(string target, byte[] bytes, bool overwrite)
+    {
         if (!overwrite && File.Exists(target)) return;
-        try { WriteAtomic(target, png, overwrite); }
+        try { WriteAtomic(target, bytes, overwrite); }
         catch (IOException) when (!overwrite && File.Exists(target)) { }
+    }
+
+    internal static void SaveMapillaryPhotos(string fitPath, string folder, bool overwrite = false)
+    {
+        string prefix = Path.Combine(Path.GetDirectoryName(fitPath)!,
+            Path.GetFileNameWithoutExtension(fitPath) + "-mapillary");
+        string creditsPath = Path.Combine(folder, "CC-BY-SA.txt");
+        string? credits = File.Exists(creditsPath) ? File.ReadAllText(creditsPath) : null;
+        bool hasPhotos = false;
+        foreach (var (localName, phase) in new[] { ("01-start", "start"), ("02-finish", "finish") })
+        {
+            string source = Path.Combine(folder, localName + ".png");
+            if (!File.Exists(source)) source = Path.ChangeExtension(source, ".jpg");
+            if (!File.Exists(source)) continue;
+
+            string target = prefix + "-" + phase + Path.GetExtension(source);
+            WriteAttachment(target, File.ReadAllBytes(source), overwrite);
+            hasPhotos = true;
+            credits = credits?.Replace(Path.GetFileName(source) + " | ", Path.GetFileName(target) + " | ", StringComparison.Ordinal);
+        }
+        if (hasPhotos && credits != null)
+            WriteAttachment(prefix + "-CC-BY-SA.txt", Encoding.UTF8.GetBytes(credits), overwrite);
     }
 
     static void WriteAtomic(string target, byte[] bytes, bool overwrite)
